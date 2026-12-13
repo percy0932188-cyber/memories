@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#3d141c">
+<title>回憶錄後台</title>
+<meta name="claude:search" content="怡昕♡尚哲回憶錄的後台：輸入網站密碼登入，可以新增、修改、刪除、排序回憶卡片（文字卡或照片卡），調整牆上格數和最後愛心的文字。照片在手機上轉正縮小，所有內容在瀏覽器裡加密後，用 GitHub 金鑰直接發佈到 GitHub Pages。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 92'%3E%3Cpath d='M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z' fill='%23ff6fa8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--pink:#ff6fa8;--pink2:#ff9cc6;--deep:#e2337a;--paper:#fffaf3;--ink:#3b2a2a;--mute:#8a6a70;--line:#f0dfe4;
+ --ui:"Huninn","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;--hand:"LXGW WenKai TC","Huninn","PingFang TC",serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:#2b0f14}
+body{margin:0;min-height:100dvh;color:var(--ink);font:16px/1.55 var(--ui);
+ background:radial-gradient(ellipse 100% 55% at 50% 0%,#7a2a3a,transparent 75%),linear-gradient(#3d141c,#22090e);background-attachment:fixed}
+body.lock{overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+
+/* 登入 */
+#login{min-height:100dvh;display:grid;place-content:center;justify-items:center;padding:28px 20px calc(28px + env(safe-area-inset-bottom));text-align:center;color:#ffe3ee}
+#login h1{margin:0;font:400 clamp(34px,10vw,50px)/1.15 var(--hand);color:#fff0f6;letter-spacing:.06em;
+ text-shadow:0 0 6px #ff8fbf,0 0 18px #ff4f9a,0 0 34px #ff2f86}
+#login .s{margin:6px 0 22px;letter-spacing:.2em;font-size:15px}
+#lf{display:grid;gap:12px;width:min(88vw,340px)}
+#tokrow{display:grid;gap:12px}
+.pill{width:100%;height:50px;padding:0 18px;border-radius:99px;border:2px solid rgba(255,214,231,.75);background:rgba(255,255,255,.1);color:#fff;
+ font-size:18px;text-align:center;letter-spacing:.08em;outline:none}
+.pill::placeholder{color:rgba(255,227,238,.6);font-size:16px;letter-spacing:.04em}
+.pill:focus{border-color:#fff;box-shadow:0 0 0 4px rgba(255,111,168,.4)}
+#tok{font-size:16px;letter-spacing:0}
+.pill.bad{animation:nope .45s;border-color:#ff8fb8}
+@keyframes nope{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.btn{height:50px;border:0;border-radius:99px;background:linear-gradient(180deg,#ff8fbf,#e2337a);color:#fff;font-size:18px;font-weight:700;letter-spacing:.12em;
+ box-shadow:0 6px 20px rgba(226,51,122,.45)}
+.btn:disabled{opacity:.65}
+#lerr{min-height:1.4em;margin:0;color:#ffb3cf;font-size:15px;line-height:1.5}
+.link{border:0;background:none;color:#ffc9dd;text-decoration:underline;font-size:14px;padding:4px}
+.howto{text-align:left;background:rgba(255,255,255,.08);border-radius:14px;padding:10px 14px;font-size:14px;line-height:1.65}
+.howto summary{cursor:pointer;color:#ffd6e7;font-weight:700}
+.howto ol{padding-left:1.3em;margin:8px 0 6px}
+.howto li{margin:3px 0}
+.howto a{color:#fff;font-weight:700}
+.howto p{margin:4px 0 2px;color:#ffd6e7}
+
+/* 後台主畫面 */
+#app{max-width:560px;margin:0 auto;padding:0 12px calc(120px + env(safe-area-inset-bottom))}
+#top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;margin:0 -12px;padding:calc(10px + env(safe-area-inset-top)) 14px 12px;
+ background:linear-gradient(#3d141c 72%,rgba(61,20,28,0));color:#ffe3ee}
+#top h1{flex:1;margin:0;font:700 22px/1.2 var(--hand);color:#fff0f6;text-shadow:0 0 12px rgba(255,79,154,.6)}
+#top a,#top button{border:1px solid rgba(255,214,231,.55);background:none;color:#ffe3ee;border-radius:99px;padding:5px 13px;font-size:14px;text-decoration:none;line-height:1.4}
+.box{background:var(--paper);border-radius:18px;padding:14px 14px 16px;margin:0 0 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.box h2{margin:0 0 2px;font:700 19px/1.3 var(--hand);color:var(--deep)}
+.box h2 small{font:13px var(--ui);color:var(--mute);margin-left:8px}
+.hint{margin:2px 0 10px;color:var(--mute);font-size:13px;line-height:1.5}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#list .none{padding:18px;text-align:center;color:var(--mute);border:1.5px dashed #ead3da;border-radius:14px}
+.it{display:flex;gap:6px;align-items:stretch;background:#fff;border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:0 2px 6px rgba(120,40,60,.06)}
+.it .bd{flex:1;display:flex;gap:10px;align-items:center;border:0;background:none;padding:0;text-align:left}
+.th{flex:none;width:56px;height:70px;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:#f3e7eb;border:1px solid rgba(0,0,0,.05)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th i{font:12px var(--ui);font-style:normal;color:#b0647f}
+.th.note{background:repeating-linear-gradient(180deg,transparent 0 11px,var(--ln) 11px 12px),var(--pp)}
+.tx{flex:1;display:grid;gap:1px}
+.tx .d{font-size:12px;color:#b0647f}
+.tx .d em{font-style:normal;margin-left:6px;padding:0 7px;border-radius:99px;background:var(--pink);color:#fff;font-size:11px}
+.tx .t{font:700 16px/1.35 var(--hand);color:var(--deep);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .x{font:14px/1.45 var(--hand);color:#6b5458;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mv{flex:none;display:grid;gap:6px;align-content:center}
+.mv button{width:38px;height:32px;border-radius:10px;border:1px solid var(--line);background:#fff7fa;color:var(--deep);font-size:13px}
+.mv button:disabled{opacity:.25}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.add{height:50px;border-radius:14px;border:2px dashed var(--pink2);background:#fff5f9;color:var(--deep);font-weight:700;font-size:16px}
+.f{display:grid;gap:4px;margin:12px 0 0;font-size:14px;color:var(--mute)}
+.f.row{grid-template-columns:1fr 96px;align-items:center}
+.f input,.f textarea{width:100%;border:1.5px solid #ead3da;border-radius:12px;padding:10px 12px;background:#fff;font-size:16px;color:var(--ink);outline:none}
+.f textarea{font:16px/1.6 var(--hand);resize:vertical}
+.f input:focus,.f textarea:focus,.ln input:focus,.ln select:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,111,168,.2)}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 78px 34px;gap:6px;margin-top:8px}
+.ln input,.ln select{border:1.5px solid #ead3da;border-radius:10px;padding:8px 10px;font-size:16px;background:#fff;outline:none}
+.ln button{border:0;background:none;color:#c0587f;font-size:17px}
+.mini{margin-top:10px;height:42px;padding:0 16px;border-radius:12px;border:1.5px dashed var(--pink2);background:#fff5f9;color:var(--deep);font-weight:700}
+#foot{text-align:center;color:#ffd6e7;font-size:13px;margin:6px 0 0}
+
+/* 下方發佈列 */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;gap:8px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+ background:rgba(43,15,20,.95);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#ffe3ee;box-shadow:0 -8px 24px rgba(0,0,0,.3)}
+#bar .msg{flex:1;font-size:13px;line-height:1.35}
+#bar .msg b{display:block;color:#fff;font-size:15px}
+#bar button{height:44px;border-radius:99px;padding:0 15px;font-weight:700;font-size:15px;white-space:nowrap}
+#discard{border:1px solid rgba(255,214,231,.6);background:none;color:#ffe3ee}
+#pub{border:0;background:linear-gradient(180deg,#ff8fbf,#e2337a);color:#fff;box-shadow:0 4px 14px rgba(226,51,122,.5)}
+#bar button:disabled{opacity:.6}
+
+/* 編輯卡片 */
+#sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,5,9,.6)}
+#sheet .in{width:100%;max-width:560px;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-radius:20px 20px 0 0;
+ padding:0 16px calc(22px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,1,.4,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#sheet header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;margin:0 -16px 4px;padding:12px;background:var(--paper);border-bottom:1px solid var(--line)}
+#sheet header b{flex:1;text-align:center;font:700 18px var(--hand);color:var(--deep)}
+#sheet header button{border:0;background:none;font-size:16px;padding:7px 10px;color:var(--mute)}
+#sheet header #eok{color:#fff;background:var(--deep);border-radius:99px;padding:7px 18px;font-weight:700}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#f6e6ec;border-radius:12px;padding:4px;margin:10px 0 2px}
+.seg button{border:0;background:none;border-radius:9px;height:38px;color:var(--mute);font-weight:700}
+.seg button.on{background:#fff;color:var(--deep);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+#ph{margin-top:12px}
+.pv{display:grid;grid-template-columns:minmax(0,1fr) 36%;gap:10px;align-items:start}
+.full{display:grid;place-items:center;min-height:150px;border-radius:12px;overflow:hidden;background:#f3e7eb}
+.fw{position:relative;width:min(100%,calc(44dvh * var(--ar,.75)));line-height:0}
+.fw img{display:block;width:100%;height:auto;cursor:crosshair;touch-action:manipulation}
+.dot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:3px solid #fff;
+ box-shadow:0 0 0 2px var(--deep),0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+.empty{width:100%;min-height:150px;border:0;background:none;color:var(--mute);font-size:15px;padding:16px}
+.crop{aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:#eee;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.crop img{width:100%;height:100%;object-fit:cover;display:block}
+.pv small{display:block;text-align:center;color:var(--mute);font-size:12px;margin-top:5px;line-height:1.4}
+#eerr{color:#d0345f;min-height:1.3em;margin:10px 0 0;font-size:14px}
+.danger{margin-top:12px;width:100%;height:46px;border-radius:12px;border:1.5px solid #f2b8c8;background:#fff;color:#d0345f;font-weight:700}
+
+/* 確認視窗、提示 */
+#dlg{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:rgba(20,5,9,.55)}
+.dbox{width:min(100%,340px);background:var(--paper);border-radius:18px;padding:20px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.45);text-align:center}
+#dmsg{margin:0 0 16px;white-space:pre-line;line-height:1.6}
+.dbox div{display:flex;gap:10px}
+.dbox button{flex:1;height:44px;border-radius:99px;font-weight:700;border:1.5px solid #ead3da;background:#fff;color:var(--mute)}
+.dbox #dyes{border:0;background:linear-gradient(180deg,#ff8fbf,#e2337a);color:#fff}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;max-width:min(92vw,420px);transform:translate(-50%,20px);opacity:0;pointer-events:none;
+ padding:10px 18px;border-radius:14px;background:rgba(30,8,12,.92);color:#fff;font-size:15px;line-height:1.5;text-align:center;transition:opacity .25s,transform .25s;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<section id="login">
+ <h1>回憶錄後台</h1>
+ <p class="s">怡昕 ♡ 尚哲</p>
+ <form id="lf" autocomplete="off">
+  <input id="pw" class="pill" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="網站密碼" aria-label="網站密碼">
+  <div id="tokrow" hidden>
+   <input id="tok" class="pill" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="貼上 GitHub 金鑰" aria-label="GitHub 金鑰">
+   <details class="howto" id="howto">
+    <summary>第一次用：怎麼拿 GitHub 金鑰？</summary>
+    <ol>
+     <li>打開 <a id="mk" target="_blank" rel="noopener">建立金鑰的頁面</a>，名稱和權限已經幫你填好。</li>
+     <li>「Repository access」選 <b>Only select repositories</b>，再選 <b>memories</b>。</li>
+     <li>確認「Permissions」裡的 <b>Contents</b> 是 <b>Read and write</b>。</li>
+     <li>按最下面的 <b>Generate token</b>，複製 github_pat_ 開頭的那一串，貼到上面。</li>
+    </ol>
+    <p>金鑰會用網站密碼加密，存在這支手機上，之後只要輸入網站密碼。</p>
+   </details>
+  </div>
+  <button id="lb" class="btn">登入</button>
+  <p id="lerr" role="alert"></p>
+  <button type="button" id="chtok" class="link" hidden>換一把 GitHub 金鑰</button>
+ </form>
+</section>
+
+<div id="app" hidden>
+ <header id="top"><h1>回憶錄後台</h1><a href="./" target="_blank" rel="noopener">看網站</a><button type="button" id="out">登出</button></header>
+ <section class="box">
+  <h2>回憶卡片<small id="cnt"></small></h2>
+  <p class="hint">點卡片可以修改或刪除，右邊的箭頭可以調整順序。</p>
+  <ol id="list"></ol>
+  <div class="adds"><button type="button" class="add" id="addNote">＋ 文字卡</button><button type="button" class="add" id="addPhoto">＋ 照片卡</button></div>
+ </section>
+ <section class="box">
+  <h2>牆上格數</h2>
+  <p class="hint">卡片比格數少的時候，剩下的格子會顯示「未完待續…」。</p>
+  <label class="f row">牆上至少要有幾格<input id="slots" type="number" inputmode="numeric" min="1" max="99"></label>
+ </section>
+ <section class="box">
+  <h2>最後的愛心</h2>
+  <p class="hint">點開最後的大愛心、噴彩帶時出現的文字。</p>
+  <div id="fin"></div>
+  <button type="button" class="mini" id="addLine">＋ 加一行</button>
+  <label class="f">署名<input id="sign" maxlength="40"></label>
+ </section>
+ <p id="foot">改完按下面的「發佈到網站」，大約 1 分鐘後網站就會更新。</p>
+</div>
+
+<div id="bar" hidden><div class="msg"><b>有修改還沒發佈</b><span id="bs"></span></div><button type="button" id="discard">放棄</button><button type="button" id="pub">發佈到網站</button></div>
+
+<div id="sheet" hidden>
+ <div class="in" role="dialog" aria-modal="true" aria-labelledby="etitle">
+  <header><button type="button" id="ecancel">取消</button><b id="etitle">新增卡片</b><button type="button" id="eok">完成</button></header>
+  <div class="seg"><button type="button" data-t="note">文字卡</button><button type="button" data-t="photo">照片卡</button></div>
+  <div id="ph">
+   <div class="pv">
+    <div class="full"><div class="fw" id="fw"><img id="fimg" alt="選好的照片"><i class="dot" id="dot"></i></div><button type="button" class="empty" id="empty">點這裡選一張照片</button></div>
+    <div><div class="crop"><img id="cimg" alt=""></div><small>打開卡片時<br>照片的樣子</small></div>
+   </div>
+   <p class="hint" id="phint">點左邊照片上最重要的地方（例如兩個人的臉），右邊會跟著調整。</p>
+   <button type="button" class="mini" id="pick">換一張照片</button>
+   <input id="file" type="file" accept="image/*" hidden>
+  </div>
+  <label class="f">日期<input id="edate" type="date"></label>
+  <label class="f">標題<textarea id="etit" rows="2" maxlength="60" placeholder="例如：第一次一起看電影"></textarea></label>
+  <label class="f">內容<textarea id="etxt" rows="4" maxlength="400" placeholder="想留下的話（可以換行）"></textarea></label>
+  <p id="eerr" role="alert"></p>
+  <button type="button" class="danger" id="edel">刪除這張卡片</button>
+ </div>
+</div>
+
+<div id="dlg" hidden><div class="dbox" role="alertdialog" aria-modal="true" aria-labelledby="dmsg"><p id="dmsg"></p><div><button type="button" id="dno">取消</button><button type="button" id="dyes">確定</button></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+/* 後台：用網站密碼解開 d.txt（回憶資料）和 p/*.txt（照片），改完在這支手機上重新加密，
+   再用 GitHub 金鑰直接 commit 到 repo，GitHub Pages 會自動更新網站。
+   金鑰用同一把 AES 鑰匙加密後才存進 localStorage，沒有網站密碼就拿不出來。 */
+const KDF = {"salt":"49JxeYHKS7N35lrmAoNy1g==","iter":3000000};
+const REPO = 'percy0932188-cyber/memories', BRANCH = 'main';
+const API = 'https://api.github.com/repos/' + REPO;
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=memories-admin&description='
+  + encodeURIComponent('回憶錄後台用，只能修改 memories') + '&expires_in=366&contents=write';
+const LS = 'memories-admin:token';
+const PAPERS = [['#fffaf3','#f3d4de'],['#fff0f5','#f6cfdc'],['#eef5ff','#cfdcf3'],['#effaf2','#cde9d6'],['#f6f0ff','#ddd2f3']];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const heart = s => s.replace(/\u2764\uFE0F?/g, '\u2764\uFE0F');   /* 跟網站一樣，❤ 顯示成彩色愛心 */
+const te = new TextEncoder(), td = new TextDecoder();
+
+/* ---------- base64 ---------- */
+function b64(bytes){
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function unb64(s){
+  const bin = atob(s.replace(/\s+/g, '')), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/* ---------- 加解密：和網站同一把鑰匙（PBKDF2-SHA256 → AES-256-GCM） ---------- */
+let key = null;
+async function deriveKey(pw){
+  const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: unb64(KDF.salt), iterations: KDF.iter, hash: 'SHA-256'},
+    base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+}
+async function enc(bytes){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, bytes));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv); out.set(ct, 12);
+  return b64(out);
+}
+async function dec(text){
+  const b = unb64(text);
+  return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.subarray(0, 12)}, key, b.subarray(12)));
+}
+
+/* ---------- GitHub API（只送 Accept / Authorization / Content-Type，瀏覽器跨網域允許） ---------- */
+let token = '';
+async function gh(path, body, method){
+  let r;
+  try {
+    r = await fetch(API + path, {method: method || (body ? 'POST' : 'GET'), cache: 'no-store',
+      headers: Object.assign({Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token}, body ? {'Content-Type': 'application/json'} : {}),
+      body: body ? JSON.stringify(body) : undefined});
+  } catch (x) { throw Object.assign(new Error('network'), {status: 0}); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.message || 'HTTP ' + r.status), {status: r.status});
+  return j;
+}
+async function blobText(sha){
+  const b = await gh('/git/blobs/' + sha);
+  return b.encoding === 'base64' ? td.decode(unb64(b.content)) : b.content;
+}
+async function head(){
+  const ref = await gh('/git/ref/heads/' + BRANCH);
+  const c = await gh('/git/commits/' + ref.object.sha);
+  const t = await gh('/git/trees/' + c.tree.sha + '?recursive=1');
+  return {commit: ref.object.sha, tree: c.tree.sha, files: new Map(t.tree.filter(x => x.type === 'blob').map(x => [x.path, x.sha]))};
+}
+function apiMsg(x, write){
+  if (x.status == null) return '發生錯誤：' + x.message;
+  if (x.status === 0) return '連不上 GitHub，檢查一下網路再試一次';
+  if (x.status === 401) return '這把 GitHub 金鑰無效或過期了，請貼上新的金鑰';
+  if (x.status === 403 && /rate limit/i.test(x.message)) return 'GitHub 暫時擋住了（太多次），過幾分鐘再試';
+  if (write && (x.status === 403 || x.status === 404)) return '這把金鑰不能修改 memories：建立金鑰時 Repository access 要選 memories，Contents 要選 Read and write';
+  if (x.status === 404) return '找不到網站的資料，金鑰可能沒有 memories 的權限';
+  return 'GitHub 回應錯誤（' + x.status + '）：' + x.message;
+}
+
+/* ---------- 小工具 ---------- */
+function ask(text, yes = '確定', no = '取消'){
+  return new Promise(res => {
+    $('#dmsg').textContent = text; $('#dyes').textContent = yes; $('#dno').textContent = no || ''; $('#dno').hidden = !no;
+    $('#dlg').hidden = false; $('#dyes').focus();
+    const done = v => { $('#dlg').hidden = true; $('#dyes').onclick = $('#dno').onclick = null; res(v); };
+    $('#dyes').onclick = () => done(true); $('#dno').onclick = () => done(false);
+  });
+}
+const tell = text => ask(text, '好', '');
+let tt = 0;
+function toast(t, ms = 2600){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), ms); }
+const pad = n => String(n).padStart(2, '0');
+function today(){ const d = new Date(); return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`; }
+function toISO(s){ const m = /^(\d{4})\D(\d{1,2})\D(\d{1,2})/.exec(s || ''); return m ? `${m[1]}-${pad(m[2])}-${pad(m[3])}` : ''; }
+function fromISO(s){ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? `${m[1]}.${m[2]}.${m[3]}` : ''; }
+function parsePos(p){ const m = /(-?[\d.]+)%\s+(-?[\d.]+)%/.exec(p || ''); return m ? [+m[1], +m[2]] : [50, 50]; }
+
+/* ---------- 登入 ---------- */
+const pwI = $('#pw'), tokI = $('#tok'), tokrow = $('#tokrow'), lerr = $('#lerr'), lb = $('#lb'), chtok = $('#chtok');
+$('#mk').href = TOKEN_URL;
+function showTok(on){
+  const saved = !!localStorage.getItem(LS);
+  tokrow.hidden = !on; chtok.hidden = on || !saved;
+  if (on) $('#howto').open = !saved;
+}
+showTok(!localStorage.getItem(LS));
+chtok.onclick = () => { showTok(true); tokI.focus(); };
+function lfail(t, tok){
+  lerr.textContent = t;
+  if (tok) showTok(true);
+  pwI.classList.remove('bad'); void pwI.offsetWidth; pwI.classList.add('bad');
+}
+
+let base = null, data = null;
+$('#lf').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (lb.disabled) return;
+  const pw = pwI.value.trim(), saved = localStorage.getItem(LS), useSaved = !!saved && tokrow.hidden;
+  if (!pw) return lfail('先輸入網站密碼');
+  let tk = useSaved ? '' : tokI.value.trim();
+  if (!useSaved && !tk) return lfail('貼上 GitHub 金鑰（只有第一次要）', true);
+  if (!window.crypto || !crypto.subtle) return lfail('這個瀏覽器不支援，請用 Chrome 或 Safari 打開');
+  lb.disabled = true; lb.textContent = '登入中…'; lerr.textContent = '';
+  try {
+    key = await deriveKey(pw);
+    if (useSaved){
+      try { tk = td.decode(await dec(saved)); } catch { return lfail('密碼不對喔，再試一次'); }
+    }
+    token = tk;
+    let h, text, content;
+    try { h = await head(); } catch (x) { return lfail(apiMsg(x), x.status === 401 || x.status === 404); }
+    if (!h.files.has('d.txt')) return lfail('網站上找不到回憶資料（d.txt）');
+    try { text = await blobText(h.files.get('d.txt')); } catch (x) { return lfail(apiMsg(x), x.status === 401); }
+    try { content = JSON.parse(td.decode(await dec(text))); } catch { return lfail('密碼不對喔，再試一次'); }
+    /* 確認金鑰可以寫入：建立一個很小、固定內容的 blob（不會改到網站） */
+    try { await gh('/git/blobs', {content: 'memories-admin\n', encoding: 'utf-8'}); } catch (x) { return lfail(apiMsg(x, true), true); }
+    if (!useSaved) localStorage.setItem(LS, await enc(te.encode(tk)));
+    pwI.value = tokI.value = '';
+    start(h, content);
+  } catch (x) {
+    lfail('發生錯誤：' + x.message);
+  } finally {
+    lb.disabled = false; lb.textContent = '登入';
+  }
+});
+
+/* ---------- 資料 ---------- */
+let cards = [], slots = 8, fin = [], sign = '', snap = null, seq = 0;
+const photoURL = new Map(), photoP = new Map(), newBytes = new Map(), newURL = new Map();
+const urlOf = c => c._nid ? newURL.get(c._nid) : c.img ? photoURL.get(c.img) : null;
+
+function start(h, content){
+  base = h; data = content;
+  cards = (content.memories || []).map(m => Object.assign({}, m, {_id: ++seq}));
+  slots = content.slots || 8;
+  fin = ((content.finale && content.finale.lines) || []).map(l => ({t: l.t || '', size: l.big ? 'big' : l.sm ? 'sm' : ''}));
+  sign = (content.finale && content.finale.sign) || '';
+  takeSnap();
+  $('#login').hidden = true; $('#app').hidden = false;
+  renderSettings(); render();
+  for (const c of cards) if (c.img) loadPhoto(c.img).catch(() => {});
+}
+function loadPhoto(path){
+  if (!photoP.has(path)){
+    const mime = (cards.find(c => c.img === path) || {}).mime || 'image/jpeg';
+    photoP.set(path, (async () => {
+      const sha = base.files.get(path);
+      if (!sha) throw new Error('找不到照片檔');
+      const url = URL.createObjectURL(new Blob([await dec(await blobText(sha))], {type: mime}));
+      photoURL.set(path, url); render();
+      return url;
+    })().catch(x => { photoP.delete(path); throw x; }));
+  }
+  return photoP.get(path);
+}
+
+/* 有沒有改過：跟上次發佈（或登入）時的樣子比 */
+const sigCard = c => JSON.stringify([c.type, c.date || '', c.title || '', c.text || '',
+  c.type === 'photo' ? (c._nid ? 'n' + c._nid : c.img || '') : '', c.type === 'photo' ? c.pos || '' : '']);
+const sigSet = () => JSON.stringify([slots, fin, sign]);
+function takeSnap(){
+  snap = {cards: cards.map(c => Object.assign({}, c)), sig: new Map(cards.map(c => [c._id, sigCard(c)])),
+    set: sigSet(), slots, fin: JSON.parse(JSON.stringify(fin)), sign};
+}
+function changes(){
+  const ids = cards.map(c => c._id), old = snap.cards.map(c => c._id);
+  const added = ids.filter(id => !snap.sig.has(id)).length;
+  const removed = old.filter(id => !ids.includes(id)).length;
+  const edited = cards.filter(c => snap.sig.has(c._id) && snap.sig.get(c._id) !== sigCard(c)).length;
+  const moved = ids.filter(id => snap.sig.has(id)).join() !== old.filter(id => ids.includes(id)).join();
+  const set = sigSet() !== snap.set;
+  const parts = [added && `新增 ${added} 張`, edited && `修改 ${edited} 張`, removed && `刪除 ${removed} 張`, moved && '調整順序', set && '修改設定'].filter(Boolean);
+  return {parts, any: parts.length > 0};
+}
+function updateBar(){
+  const ch = changes();
+  $('#bar').hidden = !ch.any;
+  $('#bs').textContent = ch.parts.join('、');
+}
+
+/* ---------- 卡片列表 ---------- */
+function render(){
+  $('#cnt').textContent = `共 ${cards.length} 張`;
+  $('#list').innerHTML = cards.map((c, i) => {
+    const [pp, ln] = PAPERS[i % PAPERS.length], url = urlOf(c);
+    const st = !snap.sig.has(c._id) ? '新的' : snap.sig.get(c._id) !== sigCard(c) ? '改過' : '';
+    const th = c.type === 'photo'
+      ? `<span class="th">${url ? `<img src="${esc(url)}" alt="" style="object-position:${esc(c.pos || '50% 50%')}">` : '<i>照片</i>'}</span>`
+      : `<span class="th note" style="--pp:${pp};--ln:${ln}"><i>文字</i></span>`;
+    return `<li class="it">
+      <button type="button" class="bd" data-i="${i}" aria-label="修改第 ${i + 1} 張">${th}<span class="tx">
+        <span class="d">No.${i + 1}${c.date ? '・' + esc(c.date) : ''}${st ? `<em>${st}</em>` : ''}</span>
+        <span class="t">${heart(esc((c.title || '（沒有標題）').replace(/\n/g, ' ')))}</span>
+        <span class="x">${heart(esc((c.text || '').replace(/\n/g, ' ')))}</span></span></button>
+      <span class="mv"><button type="button" data-up="${i}" aria-label="往前移"${i ? '' : ' disabled'}>▲</button><button type="button" data-down="${i}" aria-label="往後移"${i < cards.length - 1 ? '' : ' disabled'}>▼</button></span>
+    </li>`;
+  }).join('') || '<li class="none">還沒有卡片，按下面的按鈕新增</li>';
+  updateBar();
+}
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.up) move(+b.dataset.up, -1);
+  else if (b.dataset.down) move(+b.dataset.down, 1);
+  else if (b.dataset.i) openEditor(cards[+b.dataset.i]);
+});
+function move(i, d){
+  const j = i + d;
+  if (j < 0 || j >= cards.length) return;
+  [cards[i], cards[j]] = [cards[j], cards[i]];
+  render();
+}
+$('#addNote').onclick = () => openEditor(null, 'note');
+$('#addPhoto').onclick = () => openEditor(null, 'photo');
+
+/* ---------- 牆上格數、最後的愛心 ---------- */
+function renderSettings(){
+  $('#slots').value = slots; $('#sign').value = sign;
+  $('#fin').innerHTML = fin.map((l, i) => `<div class="ln"><input data-k="t" data-i="${i}" value="${esc(l.t)}" aria-label="第 ${i + 1} 行">`
+    + `<select data-k="size" data-i="${i}" aria-label="第 ${i + 1} 行的字大小"><option value="">一般</option><option value="big"${l.size === 'big' ? ' selected' : ''}>大字</option><option value="sm"${l.size === 'sm' ? ' selected' : ''}>小字</option></select>`
+    + `<button type="button" data-del="${i}" aria-label="刪掉第 ${i + 1} 行">✕</button></div>`).join('');
+}
+$('#fin').addEventListener('input', e => { const t = e.target; if (t.dataset.k){ fin[+t.dataset.i][t.dataset.k] = t.value; updateBar(); } });
+$('#fin').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b){ fin.splice(+b.dataset.del, 1); renderSettings(); updateBar(); } });
+$('#addLine').onclick = () => { fin.push({t: '', size: ''}); renderSettings(); updateBar(); $('#fin').lastElementChild.querySelector('input').focus(); };
+$('#slots').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 99){ slots = v; updateBar(); } });
+$('#slots').addEventListener('blur', e => { e.target.value = slots; });
+$('#sign').addEventListener('input', e => { sign = e.target.value; updateBar(); });
+
+/* ---------- 編輯卡片 ---------- */
+let ed = null, edNew = false;
+const fimg = $('#fimg'), cimg = $('#cimg'), fw = $('#fw'), dot = $('#dot');
+function openEditor(card, type){
+  edNew = !card;
+  ed = card ? Object.assign({}, card) : {_id: ++seq, type, date: today(), title: '', text: '', pos: '50% 50%'};
+  $('#etitle').textContent = edNew ? '新增卡片' : '修改卡片';
+  $('#edel').hidden = edNew;
+  $('#edate').value = toISO(ed.date); $('#etit').value = ed.title || ''; $('#etxt').value = ed.text || '';
+  $('#eerr').textContent = '';
+  setType(ed.type);
+  $('#sheet').hidden = false; document.body.classList.add('lock');
+  $('#sheet .in').scrollTop = 0;
+  if (edNew && type === 'photo') $('#file').click();
+}
+function closeEditor(){
+  $('#sheet').hidden = true; document.body.classList.remove('lock');
+  ed = null; cleanup();
+}
+function setType(t){
+  ed.type = t;
+  if (t === 'photo' && !ed.pos) ed.pos = '50% 50%';
+  for (const b of document.querySelectorAll('.seg button')) b.classList.toggle('on', b.dataset.t === t);
+  $('#ph').hidden = t !== 'photo';
+  if (t === 'photo') renderPhoto();
+}
+document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b && ed) setType(b.dataset.t); });
+function renderPhoto(){
+  const url = urlOf(ed), has = !!(ed._nid || ed.img);
+  fw.hidden = !url; $('#empty').hidden = !!url; $('#pick').hidden = !url; $('#phint').hidden = !url; cimg.hidden = !url;
+  $('#empty').textContent = has && !url ? '照片載入中…' : '點這裡選一張照片';
+  if (url){
+    const [x, y] = parsePos(ed.pos);
+    const setAr = () => { if (fimg.naturalWidth) fw.style.setProperty('--ar', fimg.naturalWidth / fimg.naturalHeight); };
+    fimg.onload = setAr;
+    if (fimg.src !== url) fimg.src = url; else setAr();
+    if (cimg.src !== url) cimg.src = url;
+    cimg.style.objectPosition = `${x}% ${y}%`;
+    dot.style.left = x + '%'; dot.style.top = y + '%';
+  } else if (has && ed.img){
+    const me = ed;
+    loadPhoto(ed.img).then(() => { if (ed === me) renderPhoto(); }, () => { if (ed === me) $('#empty').textContent = '照片讀取失敗，重新整理再試一次'; });
+  }
+}
+fimg.addEventListener('click', e => {
+  const r = fimg.getBoundingClientRect();
+  const x = Math.round(Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)));
+  const y = Math.round(Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100)));
+  ed.pos = `${x}% ${y}%`;
+  renderPhoto();
+});
+$('#empty').onclick = $('#pick').onclick = () => $('#file').click();
+$('#file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f || !ed) return;
+  const me = ed;
+  fw.hidden = true; cimg.hidden = true; $('#empty').hidden = false; $('#empty').textContent = '照片處理中…'; $('#eerr').textContent = '';
+  try {
+    const bytes = await shrink(f);
+    if (ed !== me) return;
+    const nid = ++seq;
+    newBytes.set(nid, bytes);
+    newURL.set(nid, URL.createObjectURL(new Blob([bytes], {type: 'image/jpeg'})));
+    ed._nid = nid; ed.img = null; ed.mime = 'image/jpeg'; ed.pos = '50% 50%';
+  } catch {
+    if (ed === me) $('#eerr').textContent = '這張照片讀不了，請換一張（JPG 或 PNG）';
+  }
+  if (ed === me) renderPhoto();
+});
+/* 照片：自動轉正（瀏覽器照 EXIF 方向畫），短邊縮到 1080，重新存成 JPG（GPS 等 EXIF 資料會一起去掉） */
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) throw new Error('size');
+    const s = Math.min(1, 1080 / Math.min(w, h), 2400 / Math.max(w, h));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.82));
+    return new Uint8Array(await blob.arrayBuffer());
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+$('#ecancel').onclick = closeEditor;
+$('#eok').onclick = () => {
+  ed.date = fromISO($('#edate').value);
+  ed.title = $('#etit').value.trim(); ed.text = $('#etxt').value.trim();
+  if (ed.type === 'photo' && !ed._nid && !ed.img) return void ($('#eerr').textContent = '還沒有選照片喔');
+  if (!ed.title && !ed.text) return void ($('#eerr').textContent = '標題和內容至少要寫一個');
+  if (ed.type === 'note'){ delete ed.img; delete ed.pos; delete ed.mime; delete ed._nid; }
+  if (edNew){
+    const k = ed.date ? cards.findIndex(c => c.date && c.date > ed.date) : -1;
+    cards.splice(k < 0 ? cards.length : k, 0, ed);
+  } else {
+    cards[cards.findIndex(c => c._id === ed._id)] = ed;
+  }
+  closeEditor(); render();
+};
+$('#edel').onclick = async () => {
+  const name = (ed.title || ed.text || '這張卡片').split('\n')[0];
+  if (!await ask(`要刪除「${name}」嗎？\n按「發佈到網站」之後，網站上才會真的拿掉。`, '刪除')) return;
+  const id = ed._id;
+  cards = cards.filter(c => c._id !== id);
+  closeEditor(); render();
+};
+/* 沒用到的新照片釋放掉 */
+function cleanup(){
+  for (const nid of [...newBytes.keys()]){
+    if ((ed && ed._nid === nid) || cards.some(c => c._nid === nid)) continue;
+    URL.revokeObjectURL(newURL.get(nid)); newURL.delete(nid); newBytes.delete(nid);
+  }
+}
+
+/* ---------- 放棄、登出 ---------- */
+$('#discard').onclick = async () => {
+  if (!await ask('放棄所有還沒發佈的修改？', '放棄')) return;
+  cards = snap.cards.map(c => Object.assign({}, c));
+  slots = snap.slots; fin = JSON.parse(JSON.stringify(snap.fin)); sign = snap.sign;
+  cleanup(); renderSettings(); render();
+};
+$('#out').onclick = async () => {
+  if (changes().any && !await ask('還有修改沒發佈，確定要登出嗎？', '登出')) return;
+  snap = null; location.reload();
+};
+addEventListener('beforeunload', e => { if (snap && changes().any){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- 發佈：加密 → 一個 commit 推到 main → GitHub Pages 自動更新 ---------- */
+let publishing = false, watching = '';
+function clean(c, pathOf){
+  const o = {};
+  for (const [k, v] of Object.entries(c)) if (!k.startsWith('_')) o[k] = v;
+  if (c.type === 'photo'){
+    if (c._nid){ o.img = pathOf.get(c._nid); o.mime = 'image/jpeg'; }
+    o.pos = c.pos || '50% 50%';
+  } else { delete o.img; delete o.pos; delete o.mime; }
+  if (!o.date) delete o.date;
+  return o;
+}
+$('#pub').onclick = async () => {
+  if (publishing) return;
+  const ch = changes();
+  if (!ch.any) return;
+  publishing = true;
+  const pub = $('#pub'), dis = $('#discard');
+  pub.disabled = dis.disabled = true; pub.textContent = '發佈中…';
+  try {
+    /* 1. 確認網站沒有在別的地方被改過內容；只有畫面檔案（例如 index.html）更新的話，直接接在後面 */
+    const now = await head();
+    if (now.commit !== base.commit){
+      const mine = [...base.files.keys()].filter(p => p === 'd.txt' || p.startsWith('p/'));
+      const theirs = [...now.files.keys()].filter(p => p === 'd.txt' || p.startsWith('p/'));
+      if (mine.length !== theirs.length || mine.some(p => now.files.get(p) !== base.files.get(p))) throw Object.assign(new Error('conflict'), {conflict: true});
+      base = now;
+    }
+    /* 2. 新照片加密上傳 */
+    const entries = [], pathOf = new Map(), stamp = Date.now().toString(36);
+    let k = 0;
+    for (const c of cards) if (c.type === 'photo' && c._nid){
+      const path = `p/${stamp}${++k}.txt`;
+      const b = await gh('/git/blobs', {content: await enc(newBytes.get(c._nid)), encoding: 'utf-8'});
+      entries.push({path, mode: '100644', type: 'blob', sha: b.sha});
+      pathOf.set(c._nid, path);
+    }
+    /* 3. 回憶資料 */
+    const lines = fin.filter(l => l.t.trim()).map(l => Object.assign({t: l.t.trim()}, l.size === 'big' ? {big: true} : l.size === 'sm' ? {sm: true} : {}));
+    const out = Object.assign({}, data, {slots, memories: cards.map(c => clean(c, pathOf)), finale: Object.assign({}, data.finale, {lines, sign: sign.trim()})});
+    const dText = await enc(te.encode(JSON.stringify(out)));
+    const d = await gh('/git/blobs', {content: dText, encoding: 'utf-8'});
+    entries.push({path: 'd.txt', mode: '100644', type: 'blob', sha: d.sha});
+    /* 4. 不再用到的舊照片一起刪掉 */
+    const keep = new Set(cards.filter(c => c.type === 'photo' && !c._nid && c.img).map(c => c.img));
+    const gone = [...new Set(snap.cards.filter(c => c.img).map(c => c.img))].filter(p => !keep.has(p) && base.files.has(p));
+    for (const p of gone) entries.push({path: p, mode: '100644', type: 'blob', sha: null});
+    /* 5. 建立 commit，main 往前移（不強制，避免蓋掉別人的修改） */
+    const tree = await gh('/git/trees', {base_tree: base.tree, tree: entries});
+    const commit = await gh('/git/commits', {message: '後台更新：' + ch.parts.join('、'), tree: tree.sha, parents: [base.commit]});
+    try { await gh('/git/refs/heads/' + BRANCH, {sha: commit.sha, force: false}, 'PATCH'); }
+    catch (x) { if (x.status === 422 || x.status === 409) throw Object.assign(new Error('conflict'), {conflict: true}); throw x; }
+    /* 6. 成功：更新目前狀態 */
+    const files = new Map(base.files);
+    for (const en of entries) en.sha ? files.set(en.path, en.sha) : files.delete(en.path);
+    base = {commit: commit.sha, tree: tree.sha, files};
+    data = out;
+    for (const c of cards) if (c._nid){
+      const p = pathOf.get(c._nid), u = newURL.get(c._nid);
+      photoURL.set(p, u); photoP.set(p, Promise.resolve(u));
+      newURL.delete(c._nid); newBytes.delete(c._nid);
+      c.img = p; delete c._nid;
+    }
+    for (const p of gone){ photoP.delete(p); }
+    fin = lines.map(l => ({t: l.t, size: l.big ? 'big' : l.sm ? 'sm' : ''})); sign = out.finale.sign;
+    takeSnap(); renderSettings(); render();
+    toast('已發佈 ✓ 大約 1 分鐘後網站就會更新', 4000);
+    watchDeploy(dText);
+  } catch (x) {
+    await tell(x.conflict
+      ? '網站剛剛在別的地方被改過（可能是另一支手機），為了不蓋掉那邊的修改，這次沒有發佈。\n請重新整理這一頁，再改一次。'
+      : '發佈失敗：' + apiMsg(x, true) + '\n你的修改還在，可以再按一次「發佈到網站」。');
+  } finally {
+    publishing = false;
+    pub.disabled = dis.disabled = false; pub.textContent = '發佈到網站';
+  }
+};
+/* 等 GitHub Pages 更新好（比對網站上的 d.txt），好了就通知 */
+async function watchDeploy(text){
+  watching = text;
+  const foot = $('#foot'), until = Date.now() + 4 * 60e3;
+  foot.textContent = '網站更新中…（大約 1 分鐘）';
+  while (Date.now() < until){
+    await new Promise(r => setTimeout(r, 8000));
+    if (watching !== text) return;
+    try {
+      const r = await fetch('./d.txt', {cache: 'no-store'});
+      if (r.ok && (await r.text()).trim() === text){ foot.textContent = '網站已經更新好了 ✓'; toast('網站已經更新好了 ✓'); return; }
+    } catch {}
+  }
+  if (watching === text) foot.textContent = '網站還在更新，晚一點再打開看看。';
+}
+}
+</script>
+</body>
+</html>

@@ -211,10 +211,10 @@ body.started #snd{display:grid}
 
 <script>
 {
-/* 回憶、照片、結尾文字和音樂都加密放在 d.bin / m.bin / p/*.bin，
+/* 回憶、照片、結尾文字和音樂都加密放在 d.txt / m.txt / p/*.txt（base64），
    輸入正確密碼後才在手機上解開（AES-256-GCM，金鑰由密碼經 PBKDF2-SHA256 推導）。
    要改內容：改 content.json，再用 build.mjs 重新加密。 */
-const KDF = {"salt":"q7HQONfidTf7AlnpQRwdIg==","iter":3000000};
+const KDF = {"salt":"49JxeYHKS7N35lrmAoNy1g==","iter":3000000};
 let MEMORIES = [], SLOTS = 8, FINALE = {lines: [], sign: ''}, MUSIC = {src: '', loopStart: 0, loopEnd: 0};
 
 const $ = s => document.querySelector(s);
@@ -507,11 +507,16 @@ const bgm = new Audio(); bgm.preload = 'auto';
 let musicURL = '';
 const mstat = $('#mstat');
 const silent = URL.createObjectURL(toWav({numberOfChannels: 1, length: 2400, sampleRate: 48000, getChannelData: () => new Float32Array(2400)}));
-/* 讀取加密檔（音樂比較大，順便顯示下載進度） */
+/* 讀取加密檔（base64 文字；音樂比較大，順便顯示下載進度） */
+function unb64(t){
+  const s = atob(t.trim()), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u;
+}
 async function getBin(url, onProgress){
   const r = await fetch(url, {cache: 'no-cache'});
   if (!r.ok) throw new Error('load ' + r.status);
-  if (!onProgress || !r.body) return r.arrayBuffer();
+  if (!onProgress || !r.body) return unb64(await r.text());
   const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = [];
   let got = 0;
   for (;;){
@@ -519,10 +524,10 @@ async function getBin(url, onProgress){
     if (done) break;
     parts.push(value); got += value.length; onProgress(got, total);
   }
-  return new Blob(parts).arrayBuffer();
+  return unb64(await new Blob(parts).text());
 }
-const dataP = getBin('d.bin');
-const musicP = getBin('m.bin', (got, total) => { if (!started) mstat.textContent = total ? `音樂準備中 ${Math.round(got / total * 100)}%` : `音樂準備中 ${(got / 1048576).toFixed(1)} MB`; });
+const dataP = getBin('d.txt');
+const musicP = getBin('m.txt', (got, total) => { if (!started) mstat.textContent = total ? `音樂準備中 ${Math.min(99, Math.round(got / total * 100))}%` : `音樂準備中 ${(got / 1048576 * .75).toFixed(1)} MB`; });
 dataP.catch(() => {}); musicP.then(() => { if (!started) mstat.textContent = '建議打開聲音'; }, () => { if (!started) mstat.textContent = '音樂沒有載入成功'; });
 async function loadMusic(key){
   try {
@@ -562,10 +567,9 @@ sndBtn.addEventListener('click', () => {
 
 /* 開場：輸入密碼 → 解密 → 進入牆面、開始播音樂 */
 const intro = $('#intro'), lockForm = $('#lock'), pwIn = $('#pw'), perr = $('#perr'), goBtn = $('#go');
-const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 async function deriveKey(pw){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64(KDF.salt), iterations: KDF.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: unb64(KDF.salt), iterations: KDF.iter, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
 }
 function decrypt(key, buf){
   const u = new Uint8Array(buf);

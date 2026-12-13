@@ -6,6 +6,12 @@
 <title>怡昕♡尚哲回憶錄</title>
 <meta name="claude:search" content="一面磚牆上的互動照片牆，問號卡片高低錯落，用粉紅色一筆畫愛心線串起來。點開卡片像拆禮物一樣（有音效）放大顯示照片或文字回憶，最後的大愛心會伴隨拉炮音效噴出彩帶與一段紀念文字。開場要先輸入密碼，內容都加密保存，解鎖後才進入並播放背景音樂，右上角可以關掉音樂。像情侶紀念日的回憶錄或交往紀念網頁。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 92'%3E%3Cpath d='M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z' fill='%23ff6fa8'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3d141c">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="怡昕♡尚哲">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
@@ -165,6 +171,29 @@ body.started #snd{display:grid}
 #snd.off .note{opacity:.55}
 #snd:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
+/* 安裝成 App：開場畫面右下角的按鈕和教學 */
+#inst{position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;align-items:center;gap:6px;height:40px;padding:0 15px 0 12px;
+ border-radius:99px;border:1.5px solid rgba(255,214,231,.7);background:rgba(255,255,255,.13);color:#fff0f6;font:700 14px/1 var(--ui);letter-spacing:.04em;
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 16px rgba(0,0,0,.28)}
+#inst svg{width:18px;height:18px;flex:none}
+#inst:active{transform:scale(.95)}
+#inst:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#inst[hidden],#isheet[hidden]{display:none}
+#isheet{position:fixed;inset:0;z-index:2;display:grid;place-items:end center;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);background:rgba(20,4,10,.6)}
+.ibox{width:min(100%,390px);background:var(--paper);color:var(--ink);border-radius:20px;padding:20px 18px 16px;text-align:left;box-shadow:0 20px 50px rgba(0,0,0,.5);animation:ipop .3s cubic-bezier(.2,1.2,.4,1)}
+@keyframes ipop{from{transform:translateY(30px);opacity:0}}
+.ibox h3{margin:0 0 10px;font:700 21px/1.3 var(--hand);color:var(--deep);text-align:center}
+.ibox p{margin:0 0 8px;font-size:15px;line-height:1.6}
+.ibox ol{margin:0;padding-left:1.4em;font-size:15px;line-height:1.75}
+.ibox li{margin:2px 0}
+.ibox b{color:var(--deep)}
+.ibox .ico{display:inline-block;width:19px;height:19px;vertical-align:-4px;margin:0 2px;color:#2f7bf6}
+.ibox .small{margin:10px 0 0;font-size:13px;color:#8a6a70}
+.ibtns{display:flex;gap:10px;margin-top:14px}
+.ibtns button,.ibtns a{flex:1;display:grid;place-items:center;height:44px;border-radius:99px;font:700 15px var(--ui);text-decoration:none}
+#iok{border:0;background:linear-gradient(180deg,#ff8fbf,#e2337a);color:#fff}
+.ibtns .alt{border:1.5px solid #ead3da;background:#fff;color:#8a6a70}
+
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}#msg .ln,#msg .sig,.btns{opacity:1;transform:none}}
 </style>
 </head>
@@ -207,6 +236,8 @@ body.started #snd{display:grid}
  </button>
  </form>
  <p id="mstat">準備中…</p>
+ <button id="inst" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11.5l3 3 3-3M10 18.5h4"/></svg><span>安裝成 App</span></button>
+ <div id="isheet" hidden role="dialog" aria-modal="true" aria-labelledby="ititle"><div class="ibox"><h3 id="ititle">安裝成 App</h3><div id="ibody"></div><div class="ibtns" id="ibtns"></div></div></div>
 </div>
 
 <script>
@@ -685,6 +716,52 @@ function cannon(){
   setTimeout(() => burst(W/2, H*.45, 90, Math.PI*2, 12, 0), 350);
 }
 function closeEnd(){ end.classList.remove('on'); clearInterval(rain); }
+
+/* 安裝成 App（PWA）：Android 跳出瀏覽器的安裝視窗（Chrome 會自動產生 APK 裝好），
+   iPhone 顯示「加入主畫面」教學，LINE、IG 這類 App 內的瀏覽器先請對方改用瀏覽器開。
+   已經是從 App 打開的就不顯示按鈕。 */
+const inst = $('#inst'), isheet = $('#isheet'), ibody = $('#ibody'), ibtns = $('#ibtns');
+const ua = navigator.userAgent;
+const isApp = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(ua);
+const isLine = /\bLine\//i.test(ua), inApp = isLine || /FBAN|FBAV|Instagram|Messenger|MicroMessenger|KAKAOTALK/i.test(ua);
+const SHARE = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="分享"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+let bip = null;
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if (!isApp) inst.hidden = false;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; });
+addEventListener('appinstalled', () => { bip = null; inst.hidden = true; isheet.hidden = true; });
+function sheet(body, buttons){
+  ibody.innerHTML = body;
+  ibtns.innerHTML = buttons || '<button type="button" id="iok">知道了</button>';
+  isheet.hidden = false;
+}
+inst.addEventListener('click', async () => {
+  if (bip){
+    const e = bip; bip = null;
+    try { await e.prompt(); const r = await e.userChoice; if (r && r.outcome === 'accepted') inst.hidden = true; return; } catch {}
+  }
+  if (inApp){
+    const ext = location.href.split('#')[0] + (location.search ? '&' : '?') + 'openExternalBrowser=1';
+    sheet('<p>現在是在 App 裡面打開的網頁，沒辦法直接安裝。</p><ol><li>先用瀏覽器打開這個網頁' + (isIOS ? '（Safari）' : '（Chrome）') + '</li><li>再按一次右下角的<b>「安裝成 App」</b></li></ol>'
+      + (isLine ? '' : '<p class="small">可以點右上角的選單，選「用瀏覽器開啟」，或是複製網址貼到瀏覽器。</p>'),
+      (isLine ? `<a class="alt" href="${esc(ext)}">用瀏覽器打開</a>` : '<button type="button" class="alt" id="icopy">複製網址</button>') + '<button type="button" id="iok">知道了</button>');
+  } else if (isIOS){
+    sheet('<ol><li>點 Safari 的<b>分享</b>按鈕' + SHARE + '（在下方，或先點「⋯」再找「分享」）</li><li>往下滑，選<b>「加入主畫面」</b></li><li>按<b>「新增」</b>，主畫面就會出現回憶錄 App</li></ol>');
+  } else if (isAndroid){
+    sheet('<ol><li>點瀏覽器的<b>選單</b>（Chrome 在右上角 ⋮，Samsung 網際網路在右下角 ☰）</li><li>選<b>「安裝應用程式」</b>或<b>「加到主畫面」</b></li><li>按<b>「安裝」</b>，主畫面就會出現回憶錄 App</li></ol><p class="small">找不到的話，用 Chrome 打開這個網頁再試一次。</p>');
+  } else {
+    sheet('<ol><li>點網址列右邊的<b>安裝圖示</b>（一個小螢幕加箭頭），或右上角選單 ⋮ 裡的<b>「安裝」</b></li><li>按<b>「安裝」</b>，電腦的開始功能表和桌面就會出現回憶錄 App</li></ol><p class="small">請用 Chrome 或 Edge 打開；Safari 可以從「檔案」選單選「加入 Dock」。</p>');
+  }
+});
+isheet.addEventListener('click', async e => {
+  if (e.target === isheet || e.target.id === 'iok') isheet.hidden = true;
+  if (e.target.id === 'icopy'){
+    try { await navigator.clipboard.writeText(location.href.split('#')[0]); e.target.textContent = '已複製 ✓'; }
+    catch { e.target.textContent = location.href.split('#')[0]; }
+  }
+});
 }
 </script>
 </body>

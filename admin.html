@@ -75,8 +75,10 @@ button{cursor:pointer}
 .mv{flex:none;display:grid;gap:6px;align-content:center}
 .mv button{width:38px;height:32px;border-radius:10px;border:1px solid var(--line);background:#fff7fa;color:var(--deep);font-size:13px}
 .mv button:disabled{opacity:.25}
-.adds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.add{height:50px;border-radius:14px;border:2px dashed var(--pink2);background:#fff5f9;color:var(--deep);font-weight:700;font-size:16px}
+.adds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.th.hrt{background:radial-gradient(circle at 50% 42%,#fff0f6,#ffd3e4)}
+.th.hrt svg{width:40px;height:37px;filter:drop-shadow(0 2px 4px rgba(226,51,122,.35))}
+.add{height:50px;border-radius:14px;border:2px dashed var(--pink2);background:#fff5f9;color:var(--deep);font-weight:700;font-size:15px;padding:0 4px}
 .f{display:grid;gap:4px;margin:12px 0 0;font-size:14px;color:var(--mute)}
 .f.row{grid-template-columns:1fr 96px;align-items:center}
 .f input,.f textarea{width:100%;border:1.5px solid #ead3da;border-radius:12px;padding:10px 12px;background:#fff;font-size:16px;color:var(--ink);outline:none}
@@ -177,9 +179,9 @@ button{cursor:pointer}
  <header id="top"><h1>回憶錄後台</h1><a href="./" target="_blank" rel="noopener">看網站</a><button type="button" id="out">登出</button></header>
  <section class="box">
   <h2>回憶卡片<small id="cnt"></small></h2>
-  <p class="hint">點卡片可以修改或刪除，右邊的箭頭可以調整順序。</p>
+  <p class="hint">點卡片或愛心可以修改、刪除；右邊的箭頭調整順序，愛心也可以放在卡片中間。</p>
   <ol id="list"></ol>
-  <div class="adds"><button type="button" class="add" id="addNote">＋ 文字卡</button><button type="button" class="add" id="addPhoto">＋ 照片卡</button></div>
+  <div class="adds"><button type="button" class="add" id="addNote">＋ 文字卡</button><button type="button" class="add" id="addPhoto">＋ 照片卡</button><button type="button" class="add" id="addHeart">＋ 愛心</button></div>
  </section>
  <section class="box">
   <h2>交往紀念日</h2>
@@ -194,15 +196,8 @@ button{cursor:pointer}
  </section>
  <section class="box">
   <h2>牆上格數</h2>
-  <p class="hint">卡片比格數少的時候，剩下的格子會顯示「未完待續…」。</p>
+  <p class="hint">卡片比格數少的時候，最後一張卡片後面會補上「未完待續…」的格子。愛心不算在格數裡。</p>
   <label class="f row">牆上至少要有幾格<input id="slots" type="number" inputmode="numeric" min="1" max="99"></label>
- </section>
- <section class="box">
-  <h2>最後的愛心</h2>
-  <p class="hint">點開最後的大愛心、噴彩帶時出現的文字。</p>
-  <div id="fin"></div>
-  <button type="button" class="mini" id="addLine">＋ 加一行</button>
-  <label class="f">署名<input id="sign" maxlength="40"></label>
  </section>
  <p id="foot">改完按下面的「發佈到網站」，大約 1 分鐘後網站就會更新。</p>
 </div>
@@ -212,6 +207,7 @@ button{cursor:pointer}
 <div id="sheet" hidden>
  <div class="in" role="dialog" aria-modal="true" aria-labelledby="etitle">
   <header><button type="button" id="ecancel">取消</button><b id="etitle">新增卡片</b><button type="button" id="eok">完成</button></header>
+  <div id="cf">
   <div class="seg"><button type="button" data-t="note">文字卡</button><button type="button" data-t="photo">照片卡</button></div>
   <div id="ph">
    <div class="pv">
@@ -225,6 +221,13 @@ button{cursor:pointer}
   <label class="f">日期<input id="edate" type="date"></label>
   <label class="f">標題<textarea id="etit" rows="2" maxlength="60" placeholder="例如：第一次一起看電影"></textarea></label>
   <label class="f">內容<textarea id="etxt" rows="4" maxlength="400" placeholder="想留下的話（可以換行）"></textarea></label>
+  </div>
+  <div id="hf" hidden>
+   <label class="f">愛心上的字<input id="hname" maxlength="12" placeholder="例如：驚喜、一週年"></label>
+   <div class="f">點開愛心、噴彩帶時出現的文字<div id="hlines"></div></div>
+   <button type="button" class="mini" id="haddLine">＋ 加一行</button>
+   <label class="f">署名<input id="hsign" maxlength="40"></label>
+  </div>
   <p id="eerr" role="alert"></p>
   <button type="button" class="danger" id="edel">刪除這張卡片</button>
  </div>
@@ -383,18 +386,37 @@ $('#lf').addEventListener('submit', async e => {
 });
 
 /* ---------- 資料 ---------- */
-let cards = [], slots = 8, fin = [], sign = '', since = '', cmOn = false, snap = null, seq = 0;
+let cards = [], slots = 8, since = '', cmOn = false, snap = null, seq = 0;
 const photoURL = new Map(), photoP = new Map(), newBytes = new Map(), newURL = new Map();
 const urlOf = c => c._nid ? newURL.get(c._nid) : c.img ? photoURL.get(c.img) : null;
 /* 每張卡片有固定的 id，留言靠它對到卡片（改順序、改內容都不會跑掉） */
-const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const newId = (p = 'm') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const isHeart = c => c.type === 'heart';
+const copyItem = c => Object.assign({}, c, c.lines ? {lines: c.lines.map(l => Object.assign({}, l))} : {});
+const HEART_ICON = '<svg viewBox="0 0 100 92" aria-hidden="true"><path d="M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z" fill="#ff6fa8" stroke="#fff" stroke-width="4"/></svg>';
+/* 牆上的順序（和網站一樣）：卡片在 memories、愛心在 hearts、順序在 order；舊資料只有 finale 的話，它就是最後一個愛心 */
+function sequence(d){
+  const list = (d.memories || []).filter(m => m && m.type !== 'heart');
+  if (!Array.isArray(d.hearts)) return d.finale ? list.concat({type: 'heart', id: '', title: '最後的驚喜', lines: d.finale.lines || [], sign: d.finale.sign || ''}) : list;
+  const all = list.concat(d.hearts.map(h => Object.assign({}, h, {type: 'heart'})));
+  const byId = new Map(all.filter(x => x.id).map(x => [x.id, x])), out = [];
+  for (const id of d.order || []){ const x = byId.get(id); if (x && !out.includes(x)) out.push(x); }
+  for (const x of all) if (!out.includes(x)){
+    if (isHeart(x)){ out.push(x); continue; }
+    let k = out.length;
+    while (k && isHeart(out[k - 1])) k--;
+    out.splice(k, 0, x);
+  }
+  return out;
+}
 
 function start(h, content){
   base = h; data = content;
-  cards = (content.memories || []).map(m => Object.assign({id: newId()}, m, {_id: ++seq}));
+  cards = sequence(content).map(m => isHeart(m)
+    ? {_id: ++seq, id: m.id || newId('h'), type: 'heart', title: m.title || '驚喜', sign: m.sign || '',
+       lines: (m.lines || []).map(l => ({t: l.t || '', size: l.big ? 'big' : l.sm ? 'sm' : ''}))}
+    : Object.assign({id: newId()}, m, {_id: ++seq}));
   slots = content.slots || 8;
-  fin = ((content.finale && content.finale.lines) || []).map(l => ({t: l.t || '', size: l.big ? 'big' : l.sm ? 'sm' : ''}));
-  sign = (content.finale && content.finale.sign) || '';
   since = content.since || '';
   cmOn = !!content.commentToken;
   takeSnap();
@@ -417,24 +439,27 @@ function loadPhoto(path){
 }
 
 /* 有沒有改過：跟上次發佈（或登入）時的樣子比 */
-const sigCard = c => JSON.stringify([c.type, c.date || '', c.title || '', c.text || '',
+const sigCard = c => isHeart(c) ? JSON.stringify(['heart', c.title || '', c.lines.map(l => [l.t, l.size || '']), c.sign || '']) : JSON.stringify([c.type, c.date || '', c.title || '', c.text || '',
   c.type === 'photo' ? (c._nid ? 'n' + c._nid : c.img || '') : '', c.type === 'photo' ? c.pos || '' : '']);
-const sigSet = () => JSON.stringify([slots, fin, sign]);
+const sigSet = () => JSON.stringify([slots]);
 function takeSnap(){
-  snap = {cards: cards.map(c => Object.assign({}, c)), sig: new Map(cards.map(c => [c._id, sigCard(c)])),
-    set: sigSet(), slots, fin: JSON.parse(JSON.stringify(fin)), sign, since, cm: cmOn, cmTok: data.commentToken || ''};
+  snap = {cards: cards.map(copyItem), sig: new Map(cards.map(c => [c._id, sigCard(c)])),
+    set: sigSet(), slots, since, cm: cmOn, cmTok: data.commentToken || ''};
 }
 function changes(){
   const ids = cards.map(c => c._id), old = snap.cards.map(c => c._id);
-  const added = ids.filter(id => !snap.sig.has(id)).length;
-  const removed = old.filter(id => !ids.includes(id)).length;
-  const edited = cards.filter(c => snap.sig.has(c._id) && snap.sig.get(c._id) !== sigCard(c)).length;
+  /* 「3 張」「1 個愛心」分開算 */
+  const n = list => [list.filter(c => !isHeart(c)).length, list.filter(isHeart).length];
+  const say = ([c, h]) => [c && `${c} 張`, h && `${h} 個愛心`].filter(Boolean).join('和 ');
+  const added = say(n(cards.filter(c => !snap.sig.has(c._id))));
+  const removed = say(n(snap.cards.filter(c => !ids.includes(c._id))));
+  const edited = say(n(cards.filter(c => snap.sig.has(c._id) && snap.sig.get(c._id) !== sigCard(c))));
   const moved = ids.filter(id => snap.sig.has(id)).join() !== old.filter(id => ids.includes(id)).join();
   const set = sigSet() !== snap.set;
   const day = since !== snap.since;
   const cm = cmOn !== snap.cm;
   const tok = cmOn && snap.cm && snap.cmTok !== token;      /* 換了新的 GitHub 金鑰：留言也要換成新的 */
-  const parts = [added && `新增 ${added} 張`, edited && `修改 ${edited} 張`, removed && `刪除 ${removed} 張`, moved && '調整順序', set && '修改設定',
+  const parts = [added && `新增 ${added}`, edited && `修改 ${edited}`, removed && `刪除 ${removed}`, moved && '調整順序', set && '修改格數',
     day && '修改紀念日', cm && (cmOn ? '開放留言' : '關閉留言'), tok && '更新留言用的金鑰'].filter(Boolean);
   return {parts, any: parts.length > 0};
 }
@@ -446,19 +471,29 @@ function updateBar(){
 
 /* ---------- 卡片列表 ---------- */
 function render(){
-  $('#cnt').textContent = `共 ${cards.length} 張`;
+  const nh = cards.filter(isHeart).length;
+  $('#cnt').textContent = `共 ${cards.length - nh} 張` + (nh ? `、${nh} 個愛心` : '');
+  let no = 0;
   $('#list').innerHTML = cards.map((c, i) => {
-    const [pp, ln] = PAPERS[i % PAPERS.length], url = urlOf(c);
     const st = !snap.sig.has(c._id) ? '新的' : snap.sig.get(c._id) !== sigCard(c) ? '改過' : '';
+    const mv = `<span class="mv"><button type="button" data-up="${i}" aria-label="往前移"${i ? '' : ' disabled'}>▲</button><button type="button" data-down="${i}" aria-label="往後移"${i < cards.length - 1 ? '' : ' disabled'}>▼</button></span>`;
+    if (isHeart(c)) return `<li class="it">
+      <button type="button" class="bd" data-i="${i}" aria-label="修改愛心「${esc(c.title)}」"><span class="th hrt">${HEART_ICON}</span><span class="tx">
+        <span class="d">愛心${st ? `<em>${st}</em>` : ''}</span>
+        <span class="t">${heart(esc(c.title || '驚喜'))}</span>
+        <span class="x">${heart(esc(c.lines.map(l => l.t.trim()).filter(Boolean).join(' / ') || '（還沒有文字）'))}</span></span></button>
+      ${mv}
+    </li>`;
+    const k = no++, [pp, ln] = PAPERS[k % PAPERS.length], url = urlOf(c);
     const th = c.type === 'photo'
       ? `<span class="th">${url ? `<img src="${esc(url)}" alt="" style="object-position:${esc(c.pos || '50% 50%')}">` : '<i>照片</i>'}</span>`
       : `<span class="th note" style="--pp:${pp};--ln:${ln}"><i>文字</i></span>`;
     return `<li class="it">
-      <button type="button" class="bd" data-i="${i}" aria-label="修改第 ${i + 1} 張">${th}<span class="tx">
-        <span class="d">No.${i + 1}${c.date ? '・' + esc(c.date) : ''}${st ? `<em>${st}</em>` : ''}</span>
+      <button type="button" class="bd" data-i="${i}" aria-label="修改第 ${k + 1} 張">${th}<span class="tx">
+        <span class="d">No.${k + 1}${c.date ? '・' + esc(c.date) : ''}${st ? `<em>${st}</em>` : ''}</span>
         <span class="t">${heart(esc((c.title || '（沒有標題）').replace(/\n/g, ' ')))}</span>
         <span class="x">${heart(esc((c.text || '').replace(/\n/g, ' ')))}</span></span></button>
-      <span class="mv"><button type="button" data-up="${i}" aria-label="往前移"${i ? '' : ' disabled'}>▲</button><button type="button" data-down="${i}" aria-label="往後移"${i < cards.length - 1 ? '' : ' disabled'}>▼</button></span>
+      ${mv}
     </li>`;
   }).join('') || '<li class="none">還沒有卡片，按下面的按鈕新增</li>';
   updateBar();
@@ -478,22 +513,16 @@ function move(i, d){
 }
 $('#addNote').onclick = () => openEditor(null, 'note');
 $('#addPhoto').onclick = () => openEditor(null, 'photo');
+$('#addHeart').onclick = () => openEditor(null, 'heart');
 
-/* ---------- 牆上格數、最後的愛心 ---------- */
+/* ---------- 牆上格數、紀念日、留言 ---------- */
 function renderSettings(){
-  $('#slots').value = slots; $('#sign').value = sign;
+  $('#slots').value = slots;
   const [d, t] = since.split('T');
   $('#since').value = d || ''; $('#sinceT').value = t || ''; $('#cmOn').checked = cmOn;
-  $('#fin').innerHTML = fin.map((l, i) => `<div class="ln"><input data-k="t" data-i="${i}" value="${esc(l.t)}" aria-label="第 ${i + 1} 行">`
-    + `<select data-k="size" data-i="${i}" aria-label="第 ${i + 1} 行的字大小"><option value="">一般</option><option value="big"${l.size === 'big' ? ' selected' : ''}>大字</option><option value="sm"${l.size === 'sm' ? ' selected' : ''}>小字</option></select>`
-    + `<button type="button" data-del="${i}" aria-label="刪掉第 ${i + 1} 行">✕</button></div>`).join('');
 }
-$('#fin').addEventListener('input', e => { const t = e.target; if (t.dataset.k){ fin[+t.dataset.i][t.dataset.k] = t.value; updateBar(); } });
-$('#fin').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b){ fin.splice(+b.dataset.del, 1); renderSettings(); updateBar(); } });
-$('#addLine').onclick = () => { fin.push({t: '', size: ''}); renderSettings(); updateBar(); $('#fin').lastElementChild.querySelector('input').focus(); };
 $('#slots').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 99){ slots = v; updateBar(); } });
 $('#slots').addEventListener('blur', e => { e.target.value = slots; });
-$('#sign').addEventListener('input', e => { sign = e.target.value; updateBar(); });
 function readSince(){
   const d = $('#since').value, t = $('#sinceT').value;
   since = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + (/^\d{2}:\d{2}/.test(t) ? 'T' + t.slice(0, 5) : '') : '';
@@ -508,12 +537,18 @@ let ed = null, edNew = false;
 const fimg = $('#fimg'), cimg = $('#cimg'), fw = $('#fw'), dot = $('#dot');
 function openEditor(card, type){
   edNew = !card;
-  ed = card ? Object.assign({}, card) : {_id: ++seq, id: newId(), type, date: today(), title: '', text: '', pos: '50% 50%'};
-  $('#etitle').textContent = edNew ? '新增卡片' : '修改卡片';
+  const lastSign = (cards.filter(isHeart).pop() || {}).sign || '怡昕 ♡ 尚哲';
+  ed = card ? copyItem(card)
+    : type === 'heart' ? {_id: ++seq, id: newId('h'), type, title: '驚喜', lines: [{t: '', size: ''}], sign: lastSign}
+    : {_id: ++seq, id: newId(), type, date: today(), title: '', text: '', pos: '50% 50%'};
+  const h = isHeart(ed);
+  $('#etitle').textContent = (edNew ? '新增' : '修改') + (h ? '愛心' : '卡片');
+  $('#edel').textContent = h ? '刪除這個愛心' : '刪除這張卡片';
   $('#edel').hidden = edNew;
-  $('#edate').value = toISO(ed.date); $('#etit').value = ed.title || ''; $('#etxt').value = ed.text || '';
+  $('#cf').hidden = h; $('#hf').hidden = !h;
   $('#eerr').textContent = '';
-  setType(ed.type);
+  if (h){ $('#hname').value = ed.title; $('#hsign').value = ed.sign; renderLines(); }
+  else { $('#edate').value = toISO(ed.date); $('#etit').value = ed.title || ''; $('#etxt').value = ed.text || ''; setType(ed.type); }
   $('#sheet').hidden = false; document.body.classList.add('lock');
   $('#sheet .in').scrollTop = 0;
   if (edNew && type === 'photo') $('#file').click();
@@ -522,6 +557,16 @@ function closeEditor(){
   $('#sheet').hidden = true; document.body.classList.remove('lock');
   ed = null; cleanup();
 }
+/* 愛心的文字：一行一個欄位，可以選字的大小（和原本「最後的愛心」一樣） */
+function renderLines(){
+  $('#hlines').innerHTML = ed.lines.map((l, i) => `<div class="ln"><input data-k="t" data-i="${i}" value="${esc(l.t)}" maxlength="60" aria-label="第 ${i + 1} 行">`
+    + `<select data-k="size" data-i="${i}" aria-label="第 ${i + 1} 行的字大小"><option value="">一般</option><option value="big"${l.size === 'big' ? ' selected' : ''}>大字</option><option value="sm"${l.size === 'sm' ? ' selected' : ''}>小字</option></select>`
+    + `<button type="button" data-del="${i}" aria-label="刪掉第 ${i + 1} 行">✕</button></div>`).join('');
+}
+const setLine = e => { const t = e.target, l = ed && ed.lines && ed.lines[+t.dataset.i]; if (l && t.dataset.k) l[t.dataset.k] = t.value; };
+$('#hlines').addEventListener('input', setLine); $('#hlines').addEventListener('change', setLine);
+$('#hlines').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b && ed){ ed.lines.splice(+b.dataset.del, 1); renderLines(); } });
+$('#haddLine').onclick = () => { if (!ed) return; ed.lines.push({t: '', size: ''}); renderLines(); $('#hlines').lastElementChild.querySelector('input').focus(); };
 function setType(t){
   ed.type = t;
   if (t === 'photo' && !ed.pos) ed.pos = '50% 50%';
@@ -596,22 +641,36 @@ async function shrink(file){
   }
 }
 $('#ecancel').onclick = closeEditor;
+/* 開始打字就把上次的提醒拿掉 */
+$('#sheet').addEventListener('input', () => { $('#eerr').textContent = ''; });
 $('#eok').onclick = () => {
+  if (isHeart(ed)){
+    const title = $('#hname').value.trim();
+    if (!title) return void ($('#eerr').textContent = '愛心上要寫幾個字，例如：驚喜');
+    ed.title = title; ed.sign = $('#hsign').value.trim();
+    ed.lines = ed.lines.map(l => ({t: l.t.trim(), size: l.size || ''})).filter(l => l.t);
+    if (edNew) cards.push(ed);
+    else cards[cards.findIndex(c => c._id === ed._id)] = ed;
+    closeEditor(); render();
+    return;
+  }
   ed.date = fromISO($('#edate').value);
   ed.title = $('#etit').value.trim(); ed.text = $('#etxt').value.trim();
   if (ed.type === 'photo' && !ed._nid && !ed.img) return void ($('#eerr').textContent = '還沒有選照片喔');
   if (!ed.title && !ed.text) return void ($('#eerr').textContent = '標題和內容至少要寫一個');
   if (ed.type === 'note'){ delete ed.img; delete ed.pos; delete ed.mime; delete ed._nid; }
   if (edNew){
-    const k = ed.date ? cards.findIndex(c => c.date && c.date > ed.date) : -1;
-    cards.splice(k < 0 ? cards.length : k, 0, ed);
+    /* 照日期插進去；比全部都晚的話，放在最後一張卡片後面（後面的愛心不動） */
+    let k = ed.date ? cards.findIndex(c => !isHeart(c) && c.date && c.date > ed.date) : -1;
+    if (k < 0){ k = cards.length; while (k && isHeart(cards[k - 1])) k--; }
+    cards.splice(k, 0, ed);
   } else {
     cards[cards.findIndex(c => c._id === ed._id)] = ed;
   }
   closeEditor(); render();
 };
 $('#edel').onclick = async () => {
-  const name = (ed.title || ed.text || '這張卡片').split('\n')[0];
+  const name = isHeart(ed) ? (ed.title || '這個愛心') : (ed.title || ed.text || '這張卡片').split('\n')[0];
   if (!await ask(`要刪除「${name}」嗎？\n按「發佈到網站」之後，網站上才會真的拿掉。`, '刪除')) return;
   const id = ed._id;
   cards = cards.filter(c => c._id !== id);
@@ -628,8 +687,8 @@ function cleanup(){
 /* ---------- 放棄、登出 ---------- */
 $('#discard').onclick = async () => {
   if (!await ask('放棄所有還沒發佈的修改？', '放棄')) return;
-  cards = snap.cards.map(c => Object.assign({}, c));
-  slots = snap.slots; fin = JSON.parse(JSON.stringify(snap.fin)); sign = snap.sign; since = snap.since; cmOn = snap.cm;
+  cards = snap.cards.map(copyItem);
+  slots = snap.slots; since = snap.since; cmOn = snap.cm;
   cleanup(); renderSettings(); render();
 };
 $('#out').onclick = async () => {
@@ -647,6 +706,9 @@ function sameContent(a, b){
   return x.length === y.length && x.every(p => a.files.get(p) === b.files.get(p));
 }
 function clean(c, pathOf){
+  if (isHeart(c)) return {id: c.id, type: 'heart', title: (c.title || '').trim() || '驚喜',
+    lines: c.lines.filter(l => l.t.trim()).map(l => Object.assign({t: l.t.trim()}, l.size === 'big' ? {big: true} : l.size === 'sm' ? {sm: true} : {})),
+    sign: (c.sign || '').trim()};
   const o = {};
   for (const [k, v] of Object.entries(c)) if (!k.startsWith('_')) o[k] = v;
   if (c.type === 'photo'){
@@ -680,8 +742,11 @@ $('#pub').onclick = async () => {
       pathOf.set(c._nid, path);
     }
     /* 3. 回憶資料 */
-    const lines = fin.filter(l => l.t.trim()).map(l => Object.assign({t: l.t.trim()}, l.size === 'big' ? {big: true} : l.size === 'sm' ? {sm: true} : {}));
-    const out = Object.assign({}, data, {slots, memories: cards.map(c => clean(c, pathOf)), finale: Object.assign({}, data.finale, {lines, sign: sign.trim()})});
+    /*    卡片在 memories、愛心在 hearts、牆上的順序在 order；
+          finale 是最後一個愛心的副本，給還沒更新的舊頁面用 */
+    const list = cards.map(c => clean(c, pathOf)), hearts = list.filter(isHeart), last = hearts[hearts.length - 1];
+    const out = Object.assign({}, data, {slots, memories: list.filter(x => !isHeart(x)), hearts, order: list.map(x => x.id),
+      finale: last ? {lines: last.lines, sign: last.sign} : {lines: [], sign: ''}});
     if (since) out.since = since; else delete out.since;
     if (!Array.isArray(out.people) || !out.people.length) out.people = ['怡昕', '尚哲'];
     /* 開放留言：把這把 GitHub 金鑰放進（加密的）網站資料，看回憶的頁面用它寫入 c.txt */
@@ -719,7 +784,10 @@ $('#pub').onclick = async () => {
       c.img = p; delete c._nid;
     }
     for (const p of gone){ photoP.delete(p); }
-    fin = lines.map(l => ({t: l.t, size: l.big ? 'big' : l.sm ? 'sm' : ''})); sign = out.finale.sign;
+    for (const c of cards) if (isHeart(c)){
+      const o = hearts.find(x => x.id === c.id);
+      Object.assign(c, {title: o.title, sign: o.sign, lines: o.lines.map(l => ({t: l.t, size: l.big ? 'big' : l.sm ? 'sm' : ''}))});
+    }
     takeSnap(); renderSettings(); render();
     toast('已發佈 ✓ 大約 1 分鐘後網站就會更新', 4000);
     watchDeploy(dText);

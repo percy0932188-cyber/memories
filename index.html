@@ -73,9 +73,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .soonf span{font-size:13px;line-height:1.5}
 
 /* 最後的愛心 */
-#finale{position:absolute;padding:0;border:0;background:none;animation:beat 1.3s ease-in-out infinite}
-#finale svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 18px rgba(255,111,168,.8))}
-#finale .lbl{position:absolute;left:0;right:0;top:36%;text-align:center;font:700 clamp(15px,4.4vw,20px)/1.3 var(--ui);color:#fff;text-shadow:0 1px 3px rgba(150,0,60,.6)}
+/* 愛心（可以有好幾個，排在卡片中間任何位置） */
+.heart{position:absolute;padding:0;border:0;background:none;animation:beat 1.3s ease-in-out infinite}
+.heart svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 18px rgba(255,111,168,.8))}
+.heart .lbl{position:absolute;left:8%;right:8%;top:36%;text-align:center;text-wrap:balance;overflow-wrap:anywhere;font:700 clamp(15px,4.4vw,20px)/1.3 var(--ui);color:#fff;text-shadow:0 1px 3px rgba(150,0,60,.6)}
+.heart:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:24px}
 @keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.08)}30%{transform:scale(.98)}45%{transform:scale(1.05)}}
 
 /* 招牌與底部 */
@@ -326,7 +328,7 @@ body.started #snd{display:grid}
    輸入正確密碼後才在手機上解開（AES-256-GCM，金鑰由密碼經 PBKDF2-SHA256 推導）。
    內容在後台（admin.html）改；留言加密存在 c.txt，用同一把鑰匙。 */
 const KDF = {"salt":"49JxeYHKS7N35lrmAoNy1g==","iter":3000000};
-let MEMORIES = [], SLOTS = 8, FINALE = {lines: [], sign: ''}, MUSIC = {src: '', loopStart: 0, loopEnd: 0};
+let MEMORIES = [], SLOTS = 8, MUSIC = {src: '', loopStart: 0, loopEnd: 0};
 let KEY = null, SINCE = null, PEOPLE = ['怡昕', '尚哲'], CTOKEN = '';
 
 const $ = s => document.querySelector(s);
@@ -346,64 +348,109 @@ const fit = m => m.pos ? ` style="object-position:${esc(m.pos)}"` : '';
 /* 便條紙顏色輪流換 */
 const PAPERS = [['#fffaf3','#f3d4de'],['#fff0f5','#f6cfdc'],['#eef5ff','#cfdcf3'],['#effaf2','#cde9d6'],['#f6f0ff','#ddd2f3']];
 const paper = i => PAPERS[i % PAPERS.length];
-let N = 0, rs = [], tilts = [], slots = [], cards = [], fin = null;
+let ITEMS = [], HEARTS = [], els = [], rs = [], cards = [], cardTilt = [];
 
-/* 解鎖之後才建立卡片 */
-function buildWall(){
-N = Math.max(SLOTS, MEMORIES.length);
-/* 隨機高低（相鄰兩張差距夠大，愛心線才好看） */
-rs = [];
-for (let i = 0; i < N; i++){
-  let r; do { r = Math.random(); } while (i && Math.abs(r - rs[i-1]) < .35);
-  rs.push(r);
+/* 牆上的順序：卡片和愛心照後台排的順序（order 是 id 的清單）；
+   舊資料只有 memories 和 finale 的話，就是全部卡片加上最後一個愛心 */
+function sequence(d){
+  const list = (d.memories || []).filter(m => m && m.type !== 'heart');
+  if (!Array.isArray(d.hearts)) return d.finale ? list.concat({type: 'heart', id: 'finale', title: '最後的驚喜', lines: d.finale.lines || [], sign: d.finale.sign || ''}) : list;
+  const all = list.concat(d.hearts.map(h => Object.assign({}, h, {type: 'heart'})));
+  const byId = new Map(all.filter(x => x.id).map(x => [x.id, x])), seq = [];
+  for (const id of d.order || []){ const x = byId.get(id); if (x && !seq.includes(x)) seq.push(x); }
+  for (const x of all) if (!seq.includes(x)){
+    if (x.type === 'heart'){ seq.push(x); continue; }
+    let k = seq.length;                              /* 沒排到的卡片放在最後一張卡片後面（愛心前面） */
+    while (k && seq[k - 1].type === 'heart') k--;
+    seq.splice(k, 0, x);
+  }
+  return seq;
 }
-tilts = Array.from({length: N}, () => (Math.random() * 10 - 5).toFixed(1));
-wall.insertAdjacentHTML('beforeend', MEMORIES.map((m, i) => `
- <button class="card" data-i="${i}" style="--r:${tilts[i]}deg;--pp:${paper(i)[0]};--ln:${paper(i)[1]}" aria-label="第 ${i+1} 份回憶">
+const heartSVG = k => `<svg viewBox="0 0 100 92" aria-hidden="true"><defs><radialGradient id="hw${k}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffc2da"/><stop offset=".55" stop-color="#ff6fa8"/><stop offset="1" stop-color="#d8246c"/></radialGradient></defs>
+   <path d="M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z" fill="url(#hw${k})" stroke="#fff" stroke-width="2.5"/>
+   <ellipse cx="27" cy="25" rx="10" ry="6" fill="#fff" opacity=".55" transform="rotate(-30 27 25)"/></svg>`;
+
+/* 解鎖之後才建立卡片：卡片、「未完待續」空位（放在最後一張卡片後面）、愛心，照順序排 */
+function buildWall(){
+  MEMORIES = ITEMS.filter(x => x.type !== 'heart'); HEARTS = ITEMS.filter(x => x.type === 'heart');
+  const at = ITEMS.reduce((k, x, i) => x.type === 'heart' ? k : i + 1, 0);
+  const seq = ITEMS.slice(0, at).concat(Array.from({length: Math.max(0, SLOTS - MEMORIES.length)}, () => ({type: 'soon'})), ITEMS.slice(at));
+  /* 隨機高低（相鄰兩張差距夠大，愛心線才好看）；愛心固定在中間 */
+  rs = []; cardTilt = [];
+  let prev = -1, ci = 0, hi = 0;
+  const html = seq.map(m => {
+    if (m.type === 'heart'){
+      rs.push(.5);
+      const k = hi++;
+      return `
+ <button class="heart" data-h="${k}" aria-label="${esc(m.title || '驚喜')}">${heartSVG(k)}
+  <span class="lbl">${esc(m.title || '驚喜')}<br>點我 ♡</span>
+ </button>`;
+    }
+    let r; do { r = Math.random(); } while (prev >= 0 && Math.abs(r - prev) < .35);
+    rs.push(r); prev = r;
+    const tilt = (Math.random() * 10 - 5).toFixed(1);
+    if (m.type === 'soon') return `
+ <div class="card soon" style="--r:${tilt}deg" aria-label="之後的回憶">
+  <div class="tape"></div>
+  <div class="face soonf"><b>未完待續…</b><span>下一個回憶<br>正在路上</span></div>
+ </div>`;
+    const i = ci++;
+    cardTilt.push(tilt);
+    return `
+ <button class="card" data-i="${i}" style="--r:${tilt}deg;--pp:${paper(i)[0]};--ln:${paper(i)[1]}" aria-label="第 ${i+1} 份回憶">
   <div class="tape"></div><span class="cmc" hidden></span>
   <div class="face cover"><div class="q">?</div><span class="num">No.${i+1}</span></div>
   <div class="face shown ${m.type === 'note' ? 'note' : ''}">${m.type === 'note'
     ? `<b>${esc(m.title)}</b><span>${esc(m.text)}</span>`
     : `<img alt="" src="${esc(src(m, i))}"${fit(m)}><div class="cap">${esc(m.title)}</div>`}</div>
- </button>`).join('') + Array.from({length: N - MEMORIES.length}, (_, k) => `
- <div class="card soon" style="--r:${tilts[MEMORIES.length + k]}deg" aria-label="之後的回憶">
-  <div class="tape"></div>
-  <div class="face soonf"><b>未完待續…</b><span>下一個回憶<br>正在路上</span></div>
- </div>`).join('') + `
- <button id="finale" aria-label="最後的驚喜">
-  <svg viewBox="0 0 100 92"><defs><radialGradient id="hg" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffc2da"/><stop offset=".55" stop-color="#ff6fa8"/><stop offset="1" stop-color="#d8246c"/></radialGradient></defs>
-   <path d="M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z" fill="url(#hg)" stroke="#fff" stroke-width="2.5"/>
-   <ellipse cx="27" cy="25" rx="10" ry="6" fill="#fff" opacity=".55" transform="rotate(-30 27 25)"/></svg>
-  <span class="lbl">最後的驚喜<br>點我 ♡</span>
- </button>`);
-slots = [...document.querySelectorAll('.card')]; fin = $('#finale');
-cards = slots.filter(c => !c.classList.contains('soon'));
-cards.forEach((c, i) => c.addEventListener('click', e => { if (moved){ e.preventDefault(); return; } openGift(i); }));
-fin.addEventListener('click', openEnd);
+ </button>`;
+  }).join('');
+  wall.insertAdjacentHTML('beforeend', html);
+  els = [...wall.querySelectorAll('.card, .heart')];
+  cards = els.filter(e => e.matches('button.card'));
+  cards.forEach((c, i) => c.addEventListener('click', e => { if (moved){ e.preventDefault(); return; } openGift(i); }));
+  els.filter(e => e.matches('.heart')).forEach((h, i) => h.addEventListener('click', () => openHeart(i)));
 }
 
 /* 版面計算 */
 let pos = [];
+/* 愛心上的字：平常和以前一樣大，名字太長、愛心又小（例如手機橫放）就縮小到放得進愛心 */
+function lblSize(fw, title, W){
+  const n = [...(title || '')].length;
+  for (let f = Math.round(Math.min(20, Math.max(15, W * .044))); f > 11; f--){
+    const perLine = Math.max(1, Math.floor(fw * .84 / f));
+    if ((Math.ceil(n / perLine) + 1) * f * 1.3 <= fw * .42) return f;
+  }
+  return 11;
+}
 function layout(){
   const W = innerWidth, H = innerHeight;
-  if (!fin){ wall.style.width = W + 'px'; draw(W, H, 0); return; }
+  if (!els.length){ wall.style.width = W + 'px'; draw(W, H, 0); return; }
   /* 卡片從標題（和交往天數）下面開始排 */
   const top = Math.max(Math.min(130, H * .2), document.querySelector('header').getBoundingClientRect().bottom + 12), bot = 60;
   const band = H - top - bot;
   const w = Math.max(120, Math.min(W * .46, 230, (band - 20) / 1.3));
   const h = w * 1.3;
   const gap = Math.max(w * .8, 130);
-  const step = w + gap;
-  const x0 = Math.max(28, W * .1);
-  pos = slots.map((c, i) => {
-    const x = x0 + i * step, y = top + 10 + rs[i] * (band - h - 20);
-    Object.assign(c.style, {left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'});
-    return {x: x + w/2, y: y + h/2};
+  const fw = Math.min(w * 1.1, band * .7);
+  let x = Math.max(28, W * .1);
+  pos = els.map((el, i) => {
+    if (el.classList.contains('heart')){
+      if (i) x += gap * .2;                         /* 愛心前面多留一點空間 */
+      Object.assign(el.style, {left: x + 'px', top: (top + band/2 - fw*.46) + 'px', width: fw + 'px', height: fw*.92 + 'px'});
+      el.querySelector('.lbl').style.fontSize = lblSize(fw, el.getAttribute('aria-label'), W) + 'px';
+      const p = {x: x + fw/2, y: top + band/2 - fw*.1};
+      x += fw + gap;
+      return p;
+    }
+    const y = top + 10 + rs[i] * (band - h - 20);
+    Object.assign(el.style, {left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px'});
+    const p = {x: x + w/2, y: y + h/2};
+    x += w + gap;
+    return p;
   });
-  const fw = Math.min(w * 1.1, band * .7), fx = x0 + slots.length * step + gap * .2;
-  Object.assign(fin.style, {left: fx + 'px', top: (top + band/2 - fw*.46) + 'px', width: fw + 'px', height: fw*.92 + 'px'});
-  pos.push({x: fx + fw/2, y: top + band/2 - fw*.1});
-  const total = fx + fw + Math.max(60, W * .25);
+  const total = x - gap + Math.max(60, W * .25);
   wall.style.width = total + 'px';
   draw(total, H, w);
 }
@@ -718,7 +765,7 @@ lockForm.addEventListener('submit', async e => {
   try {
     for (const m of data.memories) if (m.img) m.img = URL.createObjectURL(new Blob([await decrypt(key, await getBin(m.img))], {type: m.mime || 'image/jpeg'}));
   } catch (err) { /* 照片沒載到也先進去，卡片會顯示示範圖 */ }
-  MEMORIES = data.memories; SLOTS = data.slots || SLOTS; FINALE = data.finale; MUSIC = data.music;
+  ITEMS = sequence(data); SLOTS = data.slots || SLOTS; MUSIC = data.music;
   KEY = key; SINCE = parseSince(data.since); CTOKEN = data.commentToken || '';
   if (Array.isArray(data.people) && data.people.length) PEOPLE = data.people.map(String);
   showDays();
@@ -752,7 +799,7 @@ function openGift(i){
   ov.classList.add('on');
   const r = c.getBoundingClientRect(), g = gift.getBoundingClientRect();
   gift.style.transition = 'none';
-  gift.style.transform = `translate(${r.left + r.width/2 - (g.left + g.width/2)}px,${r.top + r.height/2 - (g.top + g.height/2)}px) scale(${r.width / g.width}) rotate(${tilts[i]}deg)`;
+  gift.style.transform = `translate(${r.left + r.width/2 - (g.left + g.width/2)}px,${r.top + r.height/2 - (g.top + g.height/2)}px) scale(${r.width / g.width}) rotate(${cardTilt[i]}deg)`;
   gift.offsetWidth;
   gift.style.transition = ''; gift.style.transform = '';
   requestAnimationFrame(() => ov.classList.add('vis'));
@@ -781,14 +828,17 @@ function closeGift(){
 $('#close').addEventListener('click', closeGift);
 ov.addEventListener('click', e => { if (e.target === ov) closeGift(); });
 
-/* 最後的大愛心 */
+/* 愛心：點開噴彩帶，顯示這個愛心的幾行字和署名 */
 const end = $('#end'), msg = $('#msg');
 let rain = 0;
-function openEnd(){
+function openHeart(i){
   if (moved) return;
+  const h = HEARTS[i];
+  if (!h) return;
   let d = .5;
-  msg.innerHTML = FINALE.lines.map(l => { const s = `<span class="ln ${l.big ? 'big' : ''} ${l.sm ? 'sm' : ''}" style="animation-delay:${d}s">${esc(l.t)}</span>`; d += .9; return s; }).join('')
-    + `<span class="sig" style="animation-delay:${d}s">${esc(FINALE.sign)}</span>`
+  end.setAttribute('aria-label', h.title || '驚喜');
+  msg.innerHTML = (h.lines || []).map(l => { const s = `<span class="ln ${l.big ? 'big' : ''} ${l.sm ? 'sm' : ''}" style="animation-delay:${d}s">${esc(l.t)}</span>`; d += .9; return s; }).join('')
+    + (h.sign ? `<span class="sig" style="animation-delay:${d}s">${esc(h.sign)}</span>` : '')
     + `<div class="btns" style="animation-delay:${d + .6}s"><button class="btn p" id="again">再噴一次彩帶</button><button class="btn" id="back">返回</button></div>`;
   end.classList.add('on');
   $('#again').onclick = cannon; $('#back').onclick = closeEnd;

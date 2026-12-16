@@ -370,11 +370,11 @@ const heartSVG = k => `<svg viewBox="0 0 100 92" aria-hidden="true"><defs><radia
    <path d="M50 90C20 68 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 68 50 90z" fill="url(#hw${k})" stroke="#fff" stroke-width="2.5"/>
    <ellipse cx="27" cy="25" rx="10" ry="6" fill="#fff" opacity=".55" transform="rotate(-30 27 25)"/></svg>`;
 
-/* 解鎖之後才建立卡片：卡片、「未完待續」空位（放在最後一張卡片後面）、愛心，照順序排 */
+/* 解鎖之後才建立卡片：卡片和愛心照順序排，「未完待續」空位放在整面牆的最後面 */
 function buildWall(){
   MEMORIES = ITEMS.filter(x => x.type !== 'heart'); HEARTS = ITEMS.filter(x => x.type === 'heart');
-  const at = ITEMS.reduce((k, x, i) => x.type === 'heart' ? k : i + 1, 0);
-  const seq = ITEMS.slice(0, at).concat(Array.from({length: Math.max(0, SLOTS - MEMORIES.length)}, () => ({type: 'soon'})), ITEMS.slice(at));
+  /* 卡片比格數少的時候，「未完待續」補在最後面（在所有愛心後面） */
+  const seq = ITEMS.concat(Array.from({length: Math.max(0, SLOTS - MEMORIES.length)}, () => ({type: 'soon'})));
   /* 隨機高低（相鄰兩張差距夠大，愛心線才好看）；愛心固定在中間 */
   rs = []; cardTilt = [];
   let prev = -1, ci = 0, hi = 0;

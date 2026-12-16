@@ -86,6 +86,17 @@ button{cursor:pointer}
 .ln input,.ln select{border:1.5px solid #ead3da;border-radius:10px;padding:8px 10px;font-size:16px;background:#fff;outline:none}
 .ln button{border:0;background:none;color:#c0587f;font-size:17px}
 .mini{margin-top:10px;height:42px;padding:0 16px;border-radius:12px;border:1.5px dashed var(--pink2);background:#fff5f9;color:var(--deep);font-weight:700}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f2 .f{margin-top:6px}
+.f input[type=date],.f input[type=time]{min-height:46px;-webkit-appearance:none;appearance:none}
+.sw{position:relative;display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:700;color:var(--ink);cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .tr{position:relative;flex:none;width:52px;height:30px;border-radius:99px;background:#e6d3d9;transition:background .2s}
+.sw .tr::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked+.tr{background:var(--pink)}
+.sw input:checked+.tr::after{transform:translateX(22px)}
+.sw input:focus-visible+.tr{outline:3px solid var(--deep);outline-offset:2px}
+.warn{margin:10px 0 0;padding:8px 11px;border-radius:10px;background:#fff1f5;color:#8a5a66;font-size:13px;line-height:1.55}
 #foot{text-align:center;color:#ffd6e7;font-size:13px;margin:6px 0 0}
 
 /* 下方發佈列 */
@@ -169,6 +180,17 @@ button{cursor:pointer}
   <p class="hint">點卡片可以修改或刪除，右邊的箭頭可以調整順序。</p>
   <ol id="list"></ol>
   <div class="adds"><button type="button" class="add" id="addNote">＋ 文字卡</button><button type="button" class="add" id="addPhoto">＋ 照片卡</button></div>
+ </section>
+ <section class="box">
+  <h2>交往紀念日</h2>
+  <p class="hint">網站標題下面的「在一起第幾天」和計時器從這天開始算，這一天算第 1 天。</p>
+  <div class="f2"><label class="f">日期<input id="since" type="date"></label><label class="f">時間（可以不填）<input id="sinceT" type="time"></label></div>
+ </section>
+ <section class="box">
+  <h2>留言</h2>
+  <p class="hint">打開後，看回憶的人可以在每張卡片下面留言，也可以刪掉自己的留言。留言一樣會加密，存在網站的 c.txt。</p>
+  <label class="sw"><input type="checkbox" id="cmOn"><span class="tr" aria-hidden="true"></span>開放留言</label>
+  <p class="warn">開放後，會把你現在登入用的 GitHub 金鑰加密放進網站資料，知道網站密碼的人都能用它留言（這把金鑰只能改 memories）。金鑰過期或換新的之後，回來這裡再發佈一次就好。</p>
  </section>
  <section class="box">
   <h2>牆上格數</h2>
@@ -361,16 +383,20 @@ $('#lf').addEventListener('submit', async e => {
 });
 
 /* ---------- 資料 ---------- */
-let cards = [], slots = 8, fin = [], sign = '', snap = null, seq = 0;
+let cards = [], slots = 8, fin = [], sign = '', since = '', cmOn = false, snap = null, seq = 0;
 const photoURL = new Map(), photoP = new Map(), newBytes = new Map(), newURL = new Map();
 const urlOf = c => c._nid ? newURL.get(c._nid) : c.img ? photoURL.get(c.img) : null;
+/* 每張卡片有固定的 id，留言靠它對到卡片（改順序、改內容都不會跑掉） */
+const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 function start(h, content){
   base = h; data = content;
-  cards = (content.memories || []).map(m => Object.assign({}, m, {_id: ++seq}));
+  cards = (content.memories || []).map(m => Object.assign({id: newId()}, m, {_id: ++seq}));
   slots = content.slots || 8;
   fin = ((content.finale && content.finale.lines) || []).map(l => ({t: l.t || '', size: l.big ? 'big' : l.sm ? 'sm' : ''}));
   sign = (content.finale && content.finale.sign) || '';
+  since = content.since || '';
+  cmOn = !!content.commentToken;
   takeSnap();
   $('#login').hidden = true; $('#app').hidden = false;
   renderSettings(); render();
@@ -396,7 +422,7 @@ const sigCard = c => JSON.stringify([c.type, c.date || '', c.title || '', c.text
 const sigSet = () => JSON.stringify([slots, fin, sign]);
 function takeSnap(){
   snap = {cards: cards.map(c => Object.assign({}, c)), sig: new Map(cards.map(c => [c._id, sigCard(c)])),
-    set: sigSet(), slots, fin: JSON.parse(JSON.stringify(fin)), sign};
+    set: sigSet(), slots, fin: JSON.parse(JSON.stringify(fin)), sign, since, cm: cmOn, cmTok: data.commentToken || ''};
 }
 function changes(){
   const ids = cards.map(c => c._id), old = snap.cards.map(c => c._id);
@@ -405,7 +431,11 @@ function changes(){
   const edited = cards.filter(c => snap.sig.has(c._id) && snap.sig.get(c._id) !== sigCard(c)).length;
   const moved = ids.filter(id => snap.sig.has(id)).join() !== old.filter(id => ids.includes(id)).join();
   const set = sigSet() !== snap.set;
-  const parts = [added && `新增 ${added} 張`, edited && `修改 ${edited} 張`, removed && `刪除 ${removed} 張`, moved && '調整順序', set && '修改設定'].filter(Boolean);
+  const day = since !== snap.since;
+  const cm = cmOn !== snap.cm;
+  const tok = cmOn && snap.cm && snap.cmTok !== token;      /* 換了新的 GitHub 金鑰：留言也要換成新的 */
+  const parts = [added && `新增 ${added} 張`, edited && `修改 ${edited} 張`, removed && `刪除 ${removed} 張`, moved && '調整順序', set && '修改設定',
+    day && '修改紀念日', cm && (cmOn ? '開放留言' : '關閉留言'), tok && '更新留言用的金鑰'].filter(Boolean);
   return {parts, any: parts.length > 0};
 }
 function updateBar(){
@@ -452,6 +482,8 @@ $('#addPhoto').onclick = () => openEditor(null, 'photo');
 /* ---------- 牆上格數、最後的愛心 ---------- */
 function renderSettings(){
   $('#slots').value = slots; $('#sign').value = sign;
+  const [d, t] = since.split('T');
+  $('#since').value = d || ''; $('#sinceT').value = t || ''; $('#cmOn').checked = cmOn;
   $('#fin').innerHTML = fin.map((l, i) => `<div class="ln"><input data-k="t" data-i="${i}" value="${esc(l.t)}" aria-label="第 ${i + 1} 行">`
     + `<select data-k="size" data-i="${i}" aria-label="第 ${i + 1} 行的字大小"><option value="">一般</option><option value="big"${l.size === 'big' ? ' selected' : ''}>大字</option><option value="sm"${l.size === 'sm' ? ' selected' : ''}>小字</option></select>`
     + `<button type="button" data-del="${i}" aria-label="刪掉第 ${i + 1} 行">✕</button></div>`).join('');
@@ -462,13 +494,21 @@ $('#addLine').onclick = () => { fin.push({t: '', size: ''}); renderSettings(); u
 $('#slots').addEventListener('input', e => { const v = parseInt(e.target.value, 10); if (v >= 1 && v <= 99){ slots = v; updateBar(); } });
 $('#slots').addEventListener('blur', e => { e.target.value = slots; });
 $('#sign').addEventListener('input', e => { sign = e.target.value; updateBar(); });
+function readSince(){
+  const d = $('#since').value, t = $('#sinceT').value;
+  since = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + (/^\d{2}:\d{2}/.test(t) ? 'T' + t.slice(0, 5) : '') : '';
+  updateBar();
+}
+$('#since').addEventListener('input', readSince); $('#since').addEventListener('change', readSince);
+$('#sinceT').addEventListener('input', readSince); $('#sinceT').addEventListener('change', readSince);
+$('#cmOn').addEventListener('change', e => { cmOn = e.target.checked; updateBar(); });
 
 /* ---------- 編輯卡片 ---------- */
 let ed = null, edNew = false;
 const fimg = $('#fimg'), cimg = $('#cimg'), fw = $('#fw'), dot = $('#dot');
 function openEditor(card, type){
   edNew = !card;
-  ed = card ? Object.assign({}, card) : {_id: ++seq, type, date: today(), title: '', text: '', pos: '50% 50%'};
+  ed = card ? Object.assign({}, card) : {_id: ++seq, id: newId(), type, date: today(), title: '', text: '', pos: '50% 50%'};
   $('#etitle').textContent = edNew ? '新增卡片' : '修改卡片';
   $('#edel').hidden = edNew;
   $('#edate').value = toISO(ed.date); $('#etit').value = ed.title || ''; $('#etxt').value = ed.text || '';
@@ -589,7 +629,7 @@ function cleanup(){
 $('#discard').onclick = async () => {
   if (!await ask('放棄所有還沒發佈的修改？', '放棄')) return;
   cards = snap.cards.map(c => Object.assign({}, c));
-  slots = snap.slots; fin = JSON.parse(JSON.stringify(snap.fin)); sign = snap.sign;
+  slots = snap.slots; fin = JSON.parse(JSON.stringify(snap.fin)); sign = snap.sign; since = snap.since; cmOn = snap.cm;
   cleanup(); renderSettings(); render();
 };
 $('#out').onclick = async () => {
@@ -600,6 +640,12 @@ addEventListener('beforeunload', e => { if (snap && changes().any){ e.preventDef
 
 /* ---------- 發佈：加密 → 一個 commit 推到 main → GitHub Pages 自動更新 ---------- */
 let publishing = false, watching = '';
+/* 內容檔＝回憶資料 d.txt 和照片 p/；其他（畫面檔、留言 c.txt）在別處更新了也沒關係，直接接在後面 */
+const isContent = p => p === 'd.txt' || p.startsWith('p/');
+function sameContent(a, b){
+  const x = [...a.files.keys()].filter(isContent), y = [...b.files.keys()].filter(isContent);
+  return x.length === y.length && x.every(p => a.files.get(p) === b.files.get(p));
+}
 function clean(c, pathOf){
   const o = {};
   for (const [k, v] of Object.entries(c)) if (!k.startsWith('_')) o[k] = v;
@@ -618,12 +664,10 @@ $('#pub').onclick = async () => {
   const pub = $('#pub'), dis = $('#discard');
   pub.disabled = dis.disabled = true; pub.textContent = '發佈中…';
   try {
-    /* 1. 確認網站沒有在別的地方被改過內容；只有畫面檔案（例如 index.html）更新的話，直接接在後面 */
+    /* 1. 確認網站沒有在別的地方被改過內容；只有畫面檔案（例如 index.html）或留言更新的話，直接接在後面 */
     const now = await head();
     if (now.commit !== base.commit){
-      const mine = [...base.files.keys()].filter(p => p === 'd.txt' || p.startsWith('p/'));
-      const theirs = [...now.files.keys()].filter(p => p === 'd.txt' || p.startsWith('p/'));
-      if (mine.length !== theirs.length || mine.some(p => now.files.get(p) !== base.files.get(p))) throw Object.assign(new Error('conflict'), {conflict: true});
+      if (!sameContent(base, now)) throw Object.assign(new Error('conflict'), {conflict: true});
       base = now;
     }
     /* 2. 新照片加密上傳 */
@@ -638,6 +682,10 @@ $('#pub').onclick = async () => {
     /* 3. 回憶資料 */
     const lines = fin.filter(l => l.t.trim()).map(l => Object.assign({t: l.t.trim()}, l.size === 'big' ? {big: true} : l.size === 'sm' ? {sm: true} : {}));
     const out = Object.assign({}, data, {slots, memories: cards.map(c => clean(c, pathOf)), finale: Object.assign({}, data.finale, {lines, sign: sign.trim()})});
+    if (since) out.since = since; else delete out.since;
+    if (!Array.isArray(out.people) || !out.people.length) out.people = ['怡昕', '尚哲'];
+    /* 開放留言：把這把 GitHub 金鑰放進（加密的）網站資料，看回憶的頁面用它寫入 c.txt */
+    if (cmOn) out.commentToken = token; else delete out.commentToken;
     const dText = await enc(te.encode(JSON.stringify(out)));
     const d = await gh('/git/blobs', {content: dText, encoding: 'utf-8'});
     entries.push({path: 'd.txt', mode: '100644', type: 'blob', sha: d.sha});
@@ -645,11 +693,20 @@ $('#pub').onclick = async () => {
     const keep = new Set(cards.filter(c => c.type === 'photo' && !c._nid && c.img).map(c => c.img));
     const gone = [...new Set(snap.cards.filter(c => c.img).map(c => c.img))].filter(p => !keep.has(p) && base.files.has(p));
     for (const p of gone) entries.push({path: p, mode: '100644', type: 'blob', sha: null});
-    /* 5. 建立 commit，main 往前移（不強制，避免蓋掉別人的修改） */
-    const tree = await gh('/git/trees', {base_tree: base.tree, tree: entries});
-    const commit = await gh('/git/commits', {message: '後台更新：' + ch.parts.join('、'), tree: tree.sha, parents: [base.commit]});
-    try { await gh('/git/refs/heads/' + BRANCH, {sha: commit.sha, force: false}, 'PATCH'); }
-    catch (x) { if (x.status === 422 || x.status === 409) throw Object.assign(new Error('conflict'), {conflict: true}); throw x; }
+    /* 5. 建立 commit，main 往前移（不強制，避免蓋掉別人的修改）。
+          剛好有人在這幾秒內留言（只動到 c.txt）的話，接在最新的後面再試一次 */
+    let tree, commit;
+    for (let n = 0; ; n++){
+      tree = await gh('/git/trees', {base_tree: base.tree, tree: entries});
+      commit = await gh('/git/commits', {message: '後台更新：' + ch.parts.join('、'), tree: tree.sha, parents: [base.commit]});
+      try { await gh('/git/refs/heads/' + BRANCH, {sha: commit.sha, force: false}, 'PATCH'); break; }
+      catch (x) {
+        if (x.status !== 422 && x.status !== 409) throw x;
+        const latest = await head();
+        if (n >= 3 || !sameContent(base, latest)) throw Object.assign(new Error('conflict'), {conflict: true});
+        base = latest;
+      }
+    }
     /* 6. 成功：更新目前狀態 */
     const files = new Map(base.files);
     for (const en of entries) en.sha ? files.set(en.path, en.sha) : files.delete(en.path);
